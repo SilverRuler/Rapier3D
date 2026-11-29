@@ -142,7 +142,7 @@ interface RapierUfoMachine3DProps {
   }) => void;
 }
 
-const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 15, 3: 20 };
+const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 25, 3: 40 };
 interface CapsuleVisual {
   key: string;
   label: string;
@@ -4296,8 +4296,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                         : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
                     }`}
                   >
-                    {n}장
-                    <div className="text-[9px] opacity-80">{CAPSULE_WIN_RATES[n]}%</div>
+                    {n}장 걸기
+                    <div className="text-[9px] opacity-80">({CAPSULE_WIN_RATES[n]}%)</div>
                   </button>
                 ))}
               </div>
