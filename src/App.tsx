@@ -1742,7 +1742,7 @@ export default function App() {
             onPlayed={({ won, winRecord, ticketsByMember, message }) => {
               if (ticketsByMember) setTicketsByMember(ticketsByMember);
               setStatusMessage(message);
-              if (won && winRecord) { setLatestWin(winRecord); setIsWinModalOpen(true); }
+              if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
               fetchState();
             }}
             onPrevMachine={handlePrevMachine}
