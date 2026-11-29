@@ -143,11 +143,20 @@ interface RapierUfoMachine3DProps {
 }
 
 const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 15, 3: 20 };
-const CAPSULE_PRIZES = [
+interface CapsuleVisual {
+  key: string;
+  label: string;
+  img?: string;
+  ring: string;
+}
+
+const CAPSULE_PRIZES: CapsuleVisual[] = [
   { key: 'zerotwo', label: '제로투', img: '/assets/capsule_zerotwo.png', ring: '#fb7185' },
   { key: 'nami', label: '나미', img: '/assets/capsule_nami.png', ring: '#f59e0b' },
   { key: 'yor', label: '요르 포져', img: '/assets/capsule_yor.png', ring: '#60a5fa' },
-] as const;
+];
+
+const MISS_CAPSULE: CapsuleVisual = { key: 'miss', label: '꽝', ring: '#64748b' };
 
 interface CapsuleFillDot {
   left: string;
@@ -593,9 +602,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const [capsuleTicketsUsed, setCapsuleTicketsUsed] = useState<1 | 2 | 3>(1);
   const [capsuleSpinning, setCapsuleSpinning] = useState(false);
   const [capsuleReadyToPull, setCapsuleReadyToPull] = useState(false);
-  const [capsuleResult, setCapsuleResult] = useState<{ won: boolean; capsule: (typeof CAPSULE_PRIZES)[number]; rewardAmount: number } | null>(null);
+  const [capsuleResult, setCapsuleResult] = useState<{ won: boolean; capsule: CapsuleVisual; rewardAmount: number } | null>(null);
   const [capsuleError, setCapsuleError] = useState('');
-  const [capsuleTravel, setCapsuleTravel] = useState<{ capsule: (typeof CAPSULE_PRIZES)[number]; phase: 'start' | 'end' } | null>(null);
+  const [capsuleTravel, setCapsuleTravel] = useState<{ capsule: CapsuleVisual; phase: 'start' | 'end' } | null>(null);
 
   const handleCapsuleStart = useCallback(() => {
     setCapsuleError('');
@@ -608,6 +617,18 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     if (!selectedMember || selectedMemberTickets < capsuleTicketsUsed) return;
     setCapsuleError('');
     setCapsuleSpinning(true);
+    if (soundEnabledRef.current) {
+      try {
+        if (leverAudioRef.current) {
+          leverAudioRef.current.currentTime = 0;
+          leverAudioRef.current.play().catch(() => {});
+        }
+        if (boggleAudioRef.current) {
+          boggleAudioRef.current.currentTime = 0;
+          boggleAudioRef.current.play().catch(() => {});
+        }
+      } catch {}
+    }
     try {
       const resp = await fetch('/api/gacha/capsule', {
         method: 'POST',
@@ -620,7 +641,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         setCapsuleError(data.message || '캡슐 뽑기 실패');
         return;
       }
-      const capsule = CAPSULE_PRIZES.find((c) => c.key === data.capsule?.key) || CAPSULE_PRIZES[0];
+      const capsule = data.capsule?.key === 'miss'
+        ? MISS_CAPSULE
+        : CAPSULE_PRIZES.find((c) => c.key === data.capsule?.key) || MISS_CAPSULE;
       const rewardAmount = Number(data.rewardAmount || 0.003);
 
       // 흔들림이 멈춘 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션
@@ -632,6 +655,15 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       setCapsuleTravel(null);
 
       setCapsuleResult({ won: !!data.won, capsule, rewardAmount });
+      if (data.won && soundEnabledRef.current) {
+        const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
+        try {
+          if (pick) {
+            pick.currentTime = 0;
+            pick.play().catch(() => {});
+          }
+        } catch {}
+      }
       onCapsulePlayed?.({
         won: !!data.won,
         winRecord: data.winRecord || null,
@@ -714,6 +746,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const nearAudio1Ref = useRef<HTMLAudioElement | null>(null);
   const nearAudio2Ref = useRef<HTMLAudioElement | null>(null);
   const finishAudioRef = useRef<HTMLAudioElement | null>(null);
+  const finish2AudioRef = useRef<HTMLAudioElement | null>(null);
+  const leverAudioRef = useRef<HTMLAudioElement | null>(null);
+  const boggleAudioRef = useRef<HTMLAudioElement | null>(null);
   const powerupAudioRef = useRef<HTMLAudioElement | null>(null);
   const drrTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bcTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -757,7 +792,10 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     startAudioRef.current = mkAudio('/assets/start.mp3', 0.88);
     nearAudio1Ref.current = mkAudio('/assets/nearnear.mp3', 0.9);
     nearAudio2Ref.current = mkAudio('/assets/nearnear2.mp3', 0.9);
-    finishAudioRef.current = mkAudio('/assets/finish.mp3', 0.92);
+    finishAudioRef.current = mkAudio('/assets/finish1.mp3', 0.92);
+    finish2AudioRef.current = mkAudio('/assets/finish2.mp3', 0.92);
+    leverAudioRef.current = mkAudio('/assets/lever.mp3', 0.9);
+    boggleAudioRef.current = mkAudio('/assets/boggle.mp3', 0.85);
     powerupAudioRef.current = mkAudio('/assets/powerup.wav', 0.92);
 
     return () => {
@@ -866,10 +904,13 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     }
     if (finishTimeoutRef.current) clearTimeout(finishTimeoutRef.current);
     finishTimeoutRef.current = setTimeout(() => setShowFinishWin(false), 2000);
-    if (soundEnabledRef.current && finishAudioRef.current) {
+    if (soundEnabledRef.current) {
+      const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
       try {
-        finishAudioRef.current.currentTime = 0;
-        finishAudioRef.current.play().catch(() => {});
+        if (pick) {
+          pick.currentTime = 0;
+          pick.play().catch(() => {});
+        }
       } catch {}
     }
   }, []);
@@ -3836,7 +3877,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 }`}
                 style={{ borderColor: capsuleResult ? capsuleResult.capsule.ring : '#475569' }}
               >
-                {capsuleResult && <img src={capsuleResult.capsule.img} alt={capsuleResult.capsule.label} className="w-full h-full object-cover" />}
+                {capsuleResult &&
+                  (capsuleResult.capsule.img ? (
+                    <img src={capsuleResult.capsule.img} alt={capsuleResult.capsule.label} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-[10px] font-black">꽝</div>
+                  ))}
               </div>
             </div>
 
@@ -3852,7 +3898,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   transition: 'top 820ms cubic-bezier(0.56,0,0.84,0.4), transform 820ms ease-out',
                 }}
               >
-                <img src={capsuleTravel.capsule.img} alt={capsuleTravel.capsule.label} className="w-full h-full object-cover" />
+                {capsuleTravel.capsule.img ? (
+                  <img src={capsuleTravel.capsule.img} alt={capsuleTravel.capsule.label} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400 text-[9px] font-black">꽝</div>
+                )}
               </div>
             )}
           </div>
