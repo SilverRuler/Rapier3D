@@ -162,22 +162,22 @@ function buildCapsuleFillDots(): CapsuleFillDot[] {
   const palette = ['#94a3b8', '#64748b', '#cbd5e1', '#fda4af', '#fcd34d', '#93c5fd', '#c4b5fd', '#86efac'];
   const prizeImgs = CAPSULE_PRIZES.map((p) => p.img);
   const dots: CapsuleFillDot[] = [];
-  const rows = 7;
+  const rows = 5;
   let n = 0;
   for (let row = 0; row < rows; row++) {
-    const cols = 6 + (row % 2);
+    const cols = 5 + (row % 2);
     for (let col = 0; col < cols; col++) {
       const jitterX = ((n * 53) % 10) - 5;
       const jitterY = ((n * 37) % 10) - 5;
-      const leftPct = Math.min(94, Math.max(2, ((col + 0.5) / cols) * 92 + 4 + jitterX * 0.3));
-      const topPct = Math.min(94, Math.max(2, ((row + 0.5) / rows) * 92 + 4 + jitterY * 0.3));
-      const isPrize = n % 9 === 0 && n < 30;
+      const leftPct = Math.min(92, Math.max(8, ((col + 0.5) / cols) * 88 + 6 + jitterX * 0.3));
+      const topPct = Math.min(92, Math.max(8, ((row + 0.5) / rows) * 88 + 6 + jitterY * 0.3));
+      const isPrize = n % 6 === 0 && n < 24;
       dots.push({
         left: `${leftPct.toFixed(1)}%`,
         top: `${topPct.toFixed(1)}%`,
-        size: 13 + (n % 5),
+        size: 34 + (n % 4) * 4,
         color: palette[n % palette.length],
-        img: isPrize ? prizeImgs[Math.floor(n / 9) % prizeImgs.length] : undefined,
+        img: isPrize ? prizeImgs[Math.floor(n / 6) % prizeImgs.length] : undefined,
         delay: (n % 10) * 0.07,
       });
       n++;
@@ -595,6 +595,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const [capsuleReadyToPull, setCapsuleReadyToPull] = useState(false);
   const [capsuleResult, setCapsuleResult] = useState<{ won: boolean; capsule: (typeof CAPSULE_PRIZES)[number]; rewardAmount: number } | null>(null);
   const [capsuleError, setCapsuleError] = useState('');
+  const [capsuleTravel, setCapsuleTravel] = useState<{ capsule: (typeof CAPSULE_PRIZES)[number]; phase: 'start' | 'end' } | null>(null);
 
   const handleCapsuleStart = useCallback(() => {
     setCapsuleError('');
@@ -614,13 +615,22 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         body: JSON.stringify({ member: selectedMember, machineIndex, ticketsUsed: capsuleTicketsUsed }),
       });
       const data = await resp.json();
-      await new Promise((r) => setTimeout(r, 1800));
+      await new Promise((r) => setTimeout(r, 1600));
       if (!resp.ok || !data.success) {
         setCapsuleError(data.message || '캡슐 뽑기 실패');
         return;
       }
       const capsule = CAPSULE_PRIZES.find((c) => c.key === data.capsule?.key) || CAPSULE_PRIZES[0];
       const rewardAmount = Number(data.rewardAmount || 0.003);
+
+      // 흔들림이 멈춘 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션
+      setCapsuleSpinning(false);
+      setCapsuleTravel({ capsule, phase: 'start' });
+      await new Promise((r) => setTimeout(r, 40));
+      setCapsuleTravel({ capsule, phase: 'end' });
+      await new Promise((r) => setTimeout(r, 820));
+      setCapsuleTravel(null);
+
       setCapsuleResult({ won: !!data.won, capsule, rewardAmount });
       onCapsulePlayed?.({
         won: !!data.won,
@@ -3829,6 +3839,22 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 {capsuleResult && <img src={capsuleResult.capsule.img} alt={capsuleResult.capsule.label} className="w-full h-full object-cover" />}
               </div>
             </div>
+
+            {/* 레버를 돌린 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션 */}
+            {capsuleTravel && (
+              <div
+                className="absolute w-11 h-11 rounded-full border-2 shadow-2xl overflow-hidden z-30 bg-slate-950"
+                style={{
+                  left: '50%',
+                  borderColor: capsuleTravel.capsule.ring,
+                  top: capsuleTravel.phase === 'start' ? '46%' : '79%',
+                  transform: `translateX(-50%) rotate(${capsuleTravel.phase === 'start' ? 0 : 540}deg)`,
+                  transition: 'top 820ms cubic-bezier(0.56,0,0.84,0.4), transform 820ms ease-out',
+                }}
+              >
+                <img src={capsuleTravel.capsule.img} alt={capsuleTravel.capsule.label} className="w-full h-full object-cover" />
+              </div>
+            )}
           </div>
 
           {capsuleReadyToPull && !capsuleSpinning && !capsuleResult && (
