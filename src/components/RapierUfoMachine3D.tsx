@@ -158,6 +158,23 @@ const CAPSULE_PRIZES: CapsuleVisual[] = [
 
 const MISS_CAPSULE: CapsuleVisual = { key: 'miss', label: '꽝', ring: '#64748b' };
 
+// 캡슐토이(#15) 대표 썸네일 — 포켓몬 밀판(#14) 대표 이미지와 동일하게 3개 캡슐을 겹쳐서 표시
+function CapsuleTrioThumb({ className = '' }: { className?: string }) {
+  return (
+    <div className={`relative shrink-0 rounded-xl bg-slate-900 border border-slate-700/80 overflow-hidden ${className}`}>
+      <div className="absolute left-0 top-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-rose-400 bg-slate-950">
+        <img src={CAPSULE_PRIZES[0].img} alt="" className="w-full h-full object-cover" />
+      </div>
+      <div className="absolute right-0 top-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-amber-400 bg-slate-950">
+        <img src={CAPSULE_PRIZES[1].img} alt="" className="w-full h-full object-cover" />
+      </div>
+      <div className="absolute left-[19%] bottom-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-sky-400 bg-slate-950">
+        <img src={CAPSULE_PRIZES[2].img} alt="" className="w-full h-full object-cover" />
+      </div>
+    </div>
+  );
+}
+
 interface CapsuleFillDot {
   left: string;
   top: string;
@@ -630,21 +647,39 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       } catch {}
     }
     try {
-      const resp = await fetch('/api/gacha/capsule', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ member: selectedMember, machineIndex, ticketsUsed: capsuleTicketsUsed }),
-      });
-      const data = await resp.json();
-      await new Promise((r) => setTimeout(r, 1600));
-      if (!resp.ok || !data.success) {
-        setCapsuleError(data.message || '캡슐 뽑기 실패');
-        return;
+      let won: boolean;
+      let capsuleKey: string;
+      let winRecord: GachaWinRecord | null = null;
+      let ticketsByMember: Record<string, any> = {};
+
+      if (sandboxMode) {
+        // 연습실: 실제 DB/뽑기권에 영향 없이 동일한 확률만 재현
+        await new Promise((r) => setTimeout(r, 1600));
+        const winRate = CAPSULE_WIN_RATES[capsuleTicketsUsed] ?? CAPSULE_WIN_RATES[1];
+        won = Math.random() * 100 < winRate;
+        capsuleKey = won ? CAPSULE_PRIZES[Math.floor(Math.random() * CAPSULE_PRIZES.length)].key : 'miss';
+      } else {
+        const resp = await fetch('/api/gacha/capsule', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ member: selectedMember, machineIndex, ticketsUsed: capsuleTicketsUsed }),
+        });
+        const data = await resp.json();
+        await new Promise((r) => setTimeout(r, 1600));
+        if (!resp.ok || !data.success) {
+          setCapsuleError(data.message || '캡슐 뽑기 실패');
+          return;
+        }
+        won = !!data.won;
+        capsuleKey = data.capsule?.key;
+        winRecord = data.winRecord || null;
+        ticketsByMember = data.ticketsByMember || {};
       }
-      const capsule = data.capsule?.key === 'miss'
+
+      const capsule = capsuleKey === 'miss'
         ? MISS_CAPSULE
-        : CAPSULE_PRIZES.find((c) => c.key === data.capsule?.key) || MISS_CAPSULE;
-      const rewardAmount = Number(data.rewardAmount || 0.003);
+        : CAPSULE_PRIZES.find((c) => c.key === capsuleKey) || MISS_CAPSULE;
+      const rewardAmount = 0.003;
 
       // 흔들림이 멈춘 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션
       setCapsuleSpinning(false);
@@ -654,8 +689,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       await new Promise((r) => setTimeout(r, 820));
       setCapsuleTravel(null);
 
-      setCapsuleResult({ won: !!data.won, capsule, rewardAmount });
-      if (data.won && soundEnabledRef.current) {
+      setCapsuleResult({ won, capsule, rewardAmount });
+      if (won && soundEnabledRef.current) {
         const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
         try {
           if (pick) {
@@ -664,21 +699,23 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           }
         } catch {}
       }
+      if (!sandboxMode) {
       onCapsulePlayed?.({
-        won: !!data.won,
-        winRecord: data.winRecord || null,
-        ticketsByMember: data.ticketsByMember || {},
-        message: data.won
+        won,
+        winRecord,
+        ticketsByMember,
+        message: won
           ? `🎁 ${capsule.label} 당첨! +${rewardAmount} SOL`
           : `꽝... (${CAPSULE_WIN_RATES[capsuleTicketsUsed]}% 도전)`,
       });
+      }
     } catch (e: any) {
       setCapsuleError(e?.message || '네트워크 오류');
     } finally {
       setCapsuleSpinning(false);
       setCapsuleReadyToPull(false);
     }
-  }, [capsuleReadyToPull, capsuleSpinning, selectedMember, selectedMemberTickets, capsuleTicketsUsed, machineIndex, onCapsulePlayed]);
+  }, [capsuleReadyToPull, capsuleSpinning, selectedMember, selectedMemberTickets, capsuleTicketsUsed, machineIndex, onCapsulePlayed, sandboxMode]);
   const [isMachinePickerOpen, setIsMachinePickerOpen] = useState(false);
   const [pickerCategory, setPickerCategory] = useState<'all' | GachaMachineCategory>('all');
   const [activeCategory, setActiveCategory] = useState<GachaMachineCategory | 'all'>(() => getMachineCategory(machineIndex));
@@ -4576,12 +4613,16 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                         : 'bg-slate-950/50 hover:bg-slate-900/70 border-slate-800/70 opacity-65'
                     }`}
                   >
-                    {spec?.imgSrc && (
-                      <img
-                        src={spec.imgSrc}
-                        alt={ms.shortName}
-                        className="w-11 h-11 rounded-xl object-cover bg-slate-900 border border-slate-700/80 shrink-0"
-                      />
+                    {spec?.isCapsule ? (
+                      <CapsuleTrioThumb className="w-11 h-11" />
+                    ) : (
+                      spec?.imgSrc && (
+                        <img
+                          src={spec.imgSrc}
+                          alt={ms.shortName}
+                          className="w-11 h-11 rounded-xl object-cover bg-slate-900 border border-slate-700/80 shrink-0"
+                        />
+                      )
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-1">
@@ -4666,12 +4707,16 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                         }}
                         className="w-full p-3 rounded-2xl bg-slate-950/90 hover:bg-slate-800/90 border border-rose-500/35 hover:border-rose-400 text-left flex items-center gap-3 cursor-pointer transition-all"
                       >
-                        {spec?.imgSrc && (
-                          <img
-                            src={spec.imgSrc}
-                            alt={ms.shortName}
-                            className="w-11 h-11 rounded-xl object-cover bg-slate-900 border border-slate-700 shrink-0"
-                          />
+                        {spec?.isCapsule ? (
+                          <CapsuleTrioThumb className="w-11 h-11" />
+                        ) : (
+                          spec?.imgSrc && (
+                            <img
+                              src={spec.imgSrc}
+                              alt={ms.shortName}
+                              className="w-11 h-11 rounded-xl object-cover bg-slate-900 border border-slate-700 shrink-0"
+                            />
+                          )
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="text-xs sm:text-sm font-black text-white truncate">

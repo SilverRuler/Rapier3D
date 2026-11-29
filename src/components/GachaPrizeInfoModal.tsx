@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Info, Box, Sparkles, Coins, Scale, Ruler, ArrowRight, Layers } from 'lucide-react';
+import { X, Info, Box, Sparkles, Coins, Scale, Ruler, ArrowRight, Layers, Dice5 } from 'lucide-react';
 import { DEFAULT_PHYSICS_TUNING, getMachineProfile, PRIZE_SPECS } from '@/constants/prizes';
 import { GACHA_PHYSICS, PLUSH_MOUND_COUNT, PUSHER_DECK_COUNT, PUSHER_PIT_COUNT } from '@/constants/gacha';
 
@@ -16,17 +16,19 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
   currentMachineIndex,
   onSelectMachine,
 }) => {
-  const [filter, setFilter] = useState<'all' | 'figure' | 'plush' | 'pusher'>('all');
+  const [filter, setFilter] = useState<'all' | 'figure' | 'plush' | 'pusher' | 'capsule'>('all');
 
   if (!isOpen) return null;
 
-  const figureCount = PRIZE_SPECS.filter((s) => !s.isPlush && !s.isPusher).length;
+  const figureCount = PRIZE_SPECS.filter((s) => !s.isPlush && !s.isPusher && !s.isCapsule).length;
   const plushCount = PRIZE_SPECS.filter((s) => s.isPlush).length;
   const pusherCount = PRIZE_SPECS.filter((s) => s.isPusher).length;
+  const capsuleCount = PRIZE_SPECS.filter((s) => s.isCapsule).length;
   const filtered = PRIZE_SPECS.filter((s) => {
-    if (filter === 'figure') return !s.isPlush && !s.isPusher;
+    if (filter === 'figure') return !s.isPlush && !s.isPusher && !s.isCapsule;
     if (filter === 'plush') return s.isPlush;
     if (filter === 'pusher') return Boolean(s.isPusher);
+    if (filter === 'capsule') return Boolean(s.isCapsule);
     return true;
   });
 
@@ -49,11 +51,11 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
               <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-2 flex-wrap">
                 <span>뽑기 상품 전체 스펙 정보</span>
                 <span className="px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-[10px] font-mono">
-                  총 {PRIZE_SPECS.length}종 (피규어 {figureCount} · 인형 {plushCount} · 밀판 {pusherCount})
+                  총 {PRIZE_SPECS.length}종 (피규어 {figureCount} · 인형 {plushCount} · 밀판 {pusherCount} · 캡슐 {capsuleCount})
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400">
-                피규어 {figureCount}종(하시와타시 4-Bar) · 인형 {plushCount}종(산개 5개·WIN 구멍 운반) · 밀판 {pusherCount}종(캡슐 밀어내기)
+                피규어 {figureCount}종(하시와타시 4-Bar) · 인형 {plushCount}종(산개 5개·WIN 구멍 운반) · 밀판 {pusherCount}종(캡슐 밀어내기) · 캡슐토이 {capsuleCount}종(레버 확률뽑기)
               </p>
             </div>
           </div>
@@ -117,6 +119,18 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
               <Layers className="w-3.5 h-3.5" />
               <span>밀판 ({pusherCount})</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setFilter('capsule')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+                filter === 'capsule'
+                  ? 'bg-rose-500 text-slate-950 border-rose-300'
+                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              <Dice5 className="w-3.5 h-3.5" />
+              <span>캡슐 ({capsuleCount})</span>
+            </button>
           </div>
 
           <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
@@ -152,12 +166,26 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
               >
                 <div className="flex items-start gap-3">
                   <div className="w-16 h-20 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center p-1">
-                    <img
-                      src={spec.imgSrc}
-                      alt={spec.label}
-                      className="w-full h-full object-contain"
-                      loading="lazy"
-                    />
+                    {spec.isCapsule ? (
+                      <div className="relative w-full h-full">
+                        <div className="absolute left-0 top-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-rose-400 bg-slate-950">
+                          <img src="/assets/capsule_zerotwo.png" alt="" className="w-full h-full object-cover" />
+                        </div>
+                        <div className="absolute right-0 top-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-amber-400 bg-slate-950">
+                          <img src="/assets/capsule_nami.png" alt="" className="w-full h-full object-cover" />
+                        </div>
+                        <div className="absolute left-[19%] bottom-0 w-[62%] aspect-square rounded-full overflow-hidden border-2 border-sky-400 bg-slate-950">
+                          <img src="/assets/capsule_yor.png" alt="" className="w-full h-full object-cover" />
+                        </div>
+                      </div>
+                    ) : (
+                      <img
+                        src={spec.imgSrc}
+                        alt={spec.label}
+                        className="w-full h-full object-contain"
+                        loading="lazy"
+                      />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -166,7 +194,9 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
                       </span>
                       <span
                         className={`px-1.5 py-0.5 rounded-md text-[10px] font-black border ${
-                          spec.isPusher
+                          spec.isCapsule
+                            ? 'bg-rose-500/15 border-rose-400/50 text-rose-300'
+                            : spec.isPusher
                             ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
                             : spec.isPlush
                             ? 'bg-pink-500/15 border-pink-400/40 text-pink-300'
@@ -175,7 +205,7 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
                             : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                         }`}
                       >
-                        {spec.isPusher ? '⚡ 밀판 (캡슐)' : spec.isPlush ? '🧸 인형' : spec.isSquare ? '📦 피규어(정사각)' : '📦 피규어'}
+                        {spec.isCapsule ? '🎲 캡슐토이' : spec.isPusher ? '⚡ 밀판 (캡슐)' : spec.isPlush ? '🧸 인형' : spec.isSquare ? '📦 피규어(정사각)' : '📦 피규어'}
                       </span>
                       {isCurrent && (
                         <span className="px-1.5 py-0.5 rounded-md bg-violet-500/25 text-violet-200 text-[10px] font-black">
@@ -215,9 +245,11 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
                     </span>
                   </div>
                   <div className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-1">
-                    <span className="text-slate-400">{spec.isPusher || spec.isPlush ? '뽑기 방식' : '빨간Bar 내경'}</span>
-                    <span className={spec.isPusher ? 'text-amber-300 font-bold' : spec.isPlush ? 'text-pink-300 font-bold' : 'text-rose-300 font-bold'}>
-                      {spec.isPusher
+                    <span className="text-slate-400">{spec.isCapsule || spec.isPusher || spec.isPlush ? '뽑기 방식' : '빨간Bar 내경'}</span>
+                    <span className={spec.isCapsule ? 'text-rose-300 font-bold' : spec.isPusher ? 'text-amber-300 font-bold' : spec.isPlush ? 'text-pink-300 font-bold' : 'text-rose-300 font-bold'}>
+                      {spec.isCapsule
+                        ? '레버 확률뽑기 (10/15/20%)'
+                        : spec.isPusher
                         ? `밀판 ${PUSHER_DECK_COUNT}+우측 ${PUSHER_PIT_COUNT}`
                         : spec.isPlush
                         ? `산개 ${PLUSH_MOUND_COUNT}개·WIN구멍`

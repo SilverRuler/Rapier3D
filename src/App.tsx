@@ -1168,18 +1168,18 @@ export default function App() {
               <span>뽑기정보</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setIsPresenceOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-xs font-black cursor-pointer transition-colors"
+              title="실시간 IP별 동접 현황 보기"
+            >
+              <Radio className="w-3.5 h-3.5 text-emerald-300 animate-pulse" />
+              <span>동접 {activeUsersCount}</span>
+            </button>
+
             {isAdmin ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setIsPresenceOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-xs font-black cursor-pointer transition-colors"
-                  title="실시간 IP별 동접 현황 보기"
-                >
-                  <Radio className="w-3.5 h-3.5 text-emerald-300 animate-pulse" />
-                  <span>동접 {activeUsersCount}</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => handleAdminGrantTicket(1)}

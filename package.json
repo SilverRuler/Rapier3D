@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:sandbox": "tsc -b && vite build --outDir dist-sandbox --mode sandbox",
     "preview": "vite preview --port 4100 --host"
   },
   "dependencies": {

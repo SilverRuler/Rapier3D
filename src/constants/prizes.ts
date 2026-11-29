@@ -19,6 +19,7 @@ export interface PrizeSpec {
   isSquare: boolean;
   isPlush: boolean;
   isPusher?: boolean;
+  isCapsule?: boolean;
   plushGeoSrc?: string;
   plushParts?: PlushColliderPart[];
   strategyTip: string;
@@ -499,6 +500,30 @@ export const PRIZE_SPECS: PrizeSpec[] = [
     mass: 0.42,
     friction: 0.34,
     comOffset: [0, -0.04, 0],
+  },
+  {
+    index: 14,
+    shortName: '15.캡슐토이(캡슐)',
+    label: '캡슐토이 뽑기 #15',
+    title: 'CAPSULE TOY',
+    difficultyText: '확률형 (캡슐토이)',
+    rewardSol: 0.003,
+    imgSrc: '/assets/capsule_zerotwo.png',
+    frontAccent: '#fda4af',
+    frontBg: '#4c0519',
+    sideAccent: '#fb7185',
+    sideBg: '#1f0a12',
+    isSquare: true,
+    isPlush: false,
+    isPusher: false,
+    isCapsule: true,
+    strategyTip: '크레인 없이 레버를 돌려 뽑는 확률형 캡슐토이! 뽑기권 1/2/3장 선택(당첨 확률 10%/15%/20%), 당첨 시 제로투·나미·요르 포져 중 한 명이 0.003 SOL과 함께 배출구로 나옵니다.',
+    w: 0.34,
+    h: 0.34,
+    d: 0.34,
+    mass: 0.30,
+    friction: 0.4,
+    comOffset: [0, 0, 0],
   },
 ];
 
