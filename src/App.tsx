@@ -2480,7 +2480,7 @@ export default function App() {
                         📌 261129 공지
                       </span>
                       <span className="text-xs sm:text-sm font-bold text-white truncate">
-                        캡슐토이(#15) 신규 오픈 · 밀판 정상화 · 크레인 물리 개선 · 4300 연습실 복구
+                        캡슐토이(#15) 신규 오픈 · 밀판 정상화 · 크레인 물리 개선
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -2517,12 +2517,6 @@ export default function App() {
                         <Megaphone className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
                         <span>
                           <strong className="text-violet-300">사운드 추가:</strong> 캡슐토이 레버를 돌릴 때와 캡슐이 뒤섞일 때 각각 전용 효과음이 재생되고, 모든 뽑기(피규어·인형·밀판·캡슐) 당첨 효과음도 2종 중 랜덤으로 재생되도록 다양화했습니다.
-                        </span>
-                      </p>
-                      <p className="flex items-start gap-2">
-                        <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                        <span>
-                          <strong className="text-white">4300 연습실 복구:</strong> 한동안 4100과 동일하게 동작하던 4300 포트가, 원래의 <strong className="text-emerald-300">뽑기권 소모 없는 무제한 연습 + 실시간 물리 파라미터(집게힘·마찰·무게 등) 튜닝</strong> 전용 샌드박스로 다시 분리되었습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
