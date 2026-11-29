@@ -341,10 +341,14 @@ export default function App() {
         if (data.mealWinSummaryByMember) {
           setMealWinSummaryByMember(data.mealWinSummaryByMember);
         }
-        setStateLoaded(true);
+      } else {
+        console.warn('gacha/state responded with success=false:', data?.message);
       }
+      // success 여부와 무관하게 로딩 스피너는 반드시 해제 (영구 로딩 방지)
+      setStateLoaded(true);
     } catch (e) {
       console.warn('Failed to fetch gacha state:', e);
+      setStateLoaded(true);
     }
   }, []);
 
