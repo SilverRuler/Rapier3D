@@ -151,7 +151,8 @@ export default function App() {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
   const [isUfoNoticeOpen, setIsUfoNoticeOpen] = useState<boolean>(false);
   const [isPrizeInfoOpen, setIsPrizeInfoOpen] = useState<boolean>(false);
-  const [openNotice261127, setOpenNotice261127] = useState<boolean>(true);
+  const [openNotice261129, setOpenNotice261129] = useState<boolean>(true);
+  const [openNotice261127, setOpenNotice261127] = useState<boolean>(false);
   const [openNotice261126, setOpenNotice261126] = useState<boolean>(false);
   const [openNotice261125, setOpenNotice261125] = useState<boolean>(false);
   const [openNotice261124, setOpenNotice261124] = useState<boolean>(false);
@@ -2467,7 +2468,74 @@ export default function App() {
               </div>
 
               <div className="p-5 space-y-3 overflow-y-auto text-xs sm:text-sm text-slate-200">
-                {/* 261127 공지 (최신 · 기본 펼침) */}
+                {/* 261129 공지 (최신 · 기본 펼침) */}
+                <div className="bg-slate-950/90 rounded-2xl border border-rose-500/50 overflow-hidden transition-all">
+                  <button
+                    type="button"
+                    onClick={() => setOpenNotice261129(!openNotice261129)}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-900/60 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">
+                        📌 261129 공지
+                      </span>
+                      <span className="text-xs sm:text-sm font-bold text-white truncate">
+                        캡슐토이(#15) 신규 오픈 · 밀판 정상화 · 크레인 물리 개선 · 4300 연습실 복구
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">2026-11-29</span>
+                      {openNotice261129 ? (
+                        <ChevronUp className="w-4 h-4 text-rose-400 shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                    </div>
+                  </button>
+
+                  {openNotice261129 && (
+                    <div className="px-4 pb-4 pt-3 space-y-2.5 border-t border-slate-800/80 text-slate-200 leading-relaxed font-medium">
+                      <p className="flex items-start gap-2">
+                        <Ticket className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-rose-300">신규 캡슐토이(#15) 오픈!</strong> 상단 카테고리의 <strong className="text-white">[캡슐]</strong> 탭에서 입장할 수 있으며, 크레인 조작 없이 <strong className="text-amber-300">뽑기권 1장(당첨 10%) / 2장(15%) / 3장(20%)</strong>을 선택해 레버만 돌리면 됩니다. 당첨 시 <strong className="text-white">제로투 · 나미 · 요르 포져</strong> 중 한 명이 <strong className="text-emerald-300">0.003 SOL</strong>과 함께 배출구로 떨어집니다. 드럼 속 캡슐들도 밀판과 동일한 입체(투톤+밴드) 룩으로 다듬었고, 레버를 돌리면 실제로 그 무더기 중 하나가 뽑혀 떨어지는 모션이 재생됩니다.
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <RefreshCw className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-amber-300">포켓몬 밀판(#14) 정상화:</strong> 상품이 전혀 보이지 않던 문제를 해결해, 밀판 앞 8개 + 우측 20개, 총 28개의 이상해씨·꼬부기·파이리 캡슐이 다시 정상적으로 채워집니다.
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Sparkles className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-cyan-300">크레인 조작감 개선:</strong> 아슬아슬하게 중앙을 살짝 벗어나 집힌 경우(Balance Catch), 들어올린 뒤 억지로 다시 꽉 쥐지 않고 느슨하게 유지되도록 손봐서 운반 중 흔들림에 따라 실제로 떨어질 수 있습니다. 집게 체결력도 매번 ±6% 정도 미세하게 달라져 더 현실감 있어졌습니다.
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Megaphone className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-violet-300">사운드 추가:</strong> 캡슐토이 레버를 돌릴 때와 캡슐이 뒤섞일 때 각각 전용 효과음이 재생되고, 모든 뽑기(피규어·인형·밀판·캡슐) 당첨 효과음도 2종 중 랜덤으로 재생되도록 다양화했습니다.
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-white">4300 연습실 복구:</strong> 한동안 4100과 동일하게 동작하던 4300 포트가, 원래의 <strong className="text-emerald-300">뽑기권 소모 없는 무제한 연습 + 실시간 물리 파라미터(집게힘·마찰·무게 등) 튜닝</strong> 전용 샌드박스로 다시 분리되었습니다.
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Radio className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-white">동접 현황 공개:</strong> 실시간 접속자 수를 이제 관리자가 아니어도 누구나 상단 <strong>[동접]</strong> 버튼으로 확인할 수 있습니다.
+                        </span>
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* 261127 공지 (기본 접힘) */}
                 <div className="bg-slate-950/90 rounded-2xl border border-amber-500/50 overflow-hidden transition-all">
                   <button
                     type="button"

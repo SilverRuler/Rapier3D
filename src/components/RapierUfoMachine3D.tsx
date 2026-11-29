@@ -3899,9 +3899,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         )}
       </div>
 
-      <div className={`relative w-full bg-[#040c14] select-none ${isFocusedMode ? 'flex-1 min-h-[360px]' : 'h-[300px] sm:h-[450px]'}`}>
+      <div className={`relative w-full bg-[#040c14] select-none ${isFocusedMode ? 'flex-1 min-h-[360px]' : isCapsuleSlot(machineIndex) ? 'h-[430px] sm:h-[480px]' : 'h-[300px] sm:h-[450px]'}`}>
       {isCapsuleSlot(machineIndex) ? (
-        <div className="relative w-full h-full flex items-center justify-center p-4 sm:p-6">
+        <div className="relative w-full h-full flex items-center justify-center p-3 sm:p-6">
           <style>{`
             @keyframes capsule-churn {
               0%, 100% { transform: translate(0,0) rotate(0deg); }
@@ -3910,7 +3910,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               75% { transform: translate(-3px, -5px) rotate(-5deg); }
             }
           `}</style>
-          <div className="relative w-full max-w-[380px] aspect-[4/5] rounded-[2rem] bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-700 p-4">
+          <div className="relative w-full max-w-[380px] h-full rounded-[2rem] bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-700 p-4">
             <div className="absolute inset-x-6 top-3 h-9 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-center text-[11px] font-black text-rose-200 tracking-wider">
               CAPSULE TOY
             </div>
