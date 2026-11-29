@@ -1544,41 +1544,6 @@ export default function App() {
           </section>
         ) : (
           <>
-        {/* 미수령 당첨 리워드 신청 가능 알림 */}
-        {myAvailableGachaSol > 0 && (
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-rose-500/20 border border-amber-400/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-2.5">
-              <Gift className="w-5 h-5 text-amber-300 shrink-0 animate-bounce" />
-              <div className="text-xs sm:text-sm">
-                <strong className="text-white">{selectedMember}</strong>님이 리워드 신청 가능한 잔고가{' '}
-                <strong className="text-amber-300 font-mono">{myAvailableGachaSol} SOL</strong> 있습니다!{' '}
-                <span className="text-[11px] text-slate-300">
-                  (업비트 입금 시 0.02 SOL 이상 모아서 신청 권장)
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              {maxSolExchangeTickets >= 1 && (
-                <button
-                  type="button"
-                  disabled={isExchangingSol || !!activeTurnId}
-                  onClick={handleOpenSolExchangeModal}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 font-black text-xs shrink-0 cursor-pointer disabled:opacity-40"
-                >
-                  🎟️ 뽑기권 교환 (최대 {maxSolExchangeTickets}장)
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleOpenGachaReward(selectedMember, false)}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0 cursor-pointer"
-              >
-                🎁 리워드 신청하기
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* 1. 플레이어 선택 및 보유 티켓 바 (12인 공유) */}
         <section className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
