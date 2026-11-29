@@ -41,8 +41,6 @@ import { getDefaultTuningForMachine } from '@/constants/prizes';
 import { GachaMachineState, GachaTicketBalance, GachaWinRecord } from '@/types/gacha';
 import { MemberWinStats } from '@/types/meal';
 import { RapierUfoMachine3D, TurnFinishPayload } from '@/components/RapierUfoMachine3D';
-import { CapsuleToyMachine } from '@/components/CapsuleToyMachine';
-import { isCapsuleSlot } from '@/constants/gacha';
 import { GachaWinModal } from '@/components/GachaWinModal';
 import { LeaderboardModal } from '@/components/LeaderboardModal';
 import { RewardModal } from '@/components/RewardModal';
@@ -1735,24 +1733,7 @@ export default function App() {
           );
         })()}
 
-        {/* 2. Rapier3D 3D UFO 크레인 머신 / 캡슐토이 */}
-        {isCapsuleSlot(selectedMachineIndex) ? (
-          <CapsuleToyMachine
-            member={selectedMember}
-            tickets={selectedBalance.tickets}
-            machineIndex={selectedMachineIndex}
-            machineLabel={GACHA_SLOT_LABELS[selectedMachineIndex] || getMachineLabel(selectedMachineIndex)}
-            disabled={Boolean(activeTurnId) || isStarting || isFinishing}
-            onPlayed={({ won, winRecord, ticketsByMember, message }) => {
-              if (ticketsByMember) setTicketsByMember(ticketsByMember);
-              setStatusMessage(message);
-              if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
-              fetchState();
-            }}
-            onPrevMachine={handlePrevMachine}
-            onNextMachine={handleNextMachine}
-          />
-        ) : (
+        {/* 2. Rapier3D 3D UFO 크레인 머신 (캡슐토이 포함, 내부에서 분기) */}
         <RapierUfoMachine3D
           items={machine?.items || []}
           tuning={getDefaultTuningForMachine(selectedMachineIndex)}
@@ -1783,8 +1764,13 @@ export default function App() {
           onAdminReset={handleAdminReset}
           isRefilling={isRefilling}
           isResetting={isResetting}
+          onCapsulePlayed={({ won, winRecord, ticketsByMember, message }) => {
+            if (ticketsByMember) setTicketsByMember(ticketsByMember);
+            setStatusMessage(message);
+            if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
+            fetchState();
+          }}
         />
-        )}
           </>
         )}
 

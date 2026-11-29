@@ -24,8 +24,10 @@ import {
   Shuffle,
   Radio,
   X,
+  Ticket,
 } from 'lucide-react';
 import { GachaBoxItem } from '@/types/gacha';
+import { GachaWinRecord } from '@/types/gacha';
 import {
   GACHA_PHYSICS,
   GachaMachineCategory,
@@ -34,6 +36,7 @@ import {
   getMachineCategory,
   getPokemonCapsuleInfo,
   isBoxAtInitialPose,
+  isCapsuleSlot,
   isPlushSlot,
   isPusherSlot,
   PLUSH_CHUTE_HOME_X,
@@ -131,7 +134,59 @@ interface RapierUfoMachine3DProps {
   isResetting?: boolean;
   tuning?: PhysicsTuning;
   sandboxMode?: boolean;
+  onCapsulePlayed?: (r: {
+    won: boolean;
+    winRecord: GachaWinRecord | null;
+    ticketsByMember: Record<string, any>;
+    message: string;
+  }) => void;
 }
+
+const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 15, 3: 20 };
+const CAPSULE_PRIZES = [
+  { key: 'zerotwo', label: '제로투', img: '/assets/capsule_zerotwo.png', ring: '#fb7185' },
+  { key: 'nami', label: '나미', img: '/assets/capsule_nami.png', ring: '#f59e0b' },
+  { key: 'yor', label: '요르 포져', img: '/assets/capsule_yor.png', ring: '#60a5fa' },
+] as const;
+
+interface CapsuleFillDot {
+  left: string;
+  top: string;
+  size: number;
+  color: string;
+  img?: string;
+  delay: number;
+}
+
+function buildCapsuleFillDots(): CapsuleFillDot[] {
+  const palette = ['#94a3b8', '#64748b', '#cbd5e1', '#fda4af', '#fcd34d', '#93c5fd', '#c4b5fd', '#86efac'];
+  const prizeImgs = CAPSULE_PRIZES.map((p) => p.img);
+  const dots: CapsuleFillDot[] = [];
+  const rows = 7;
+  let n = 0;
+  for (let row = 0; row < rows; row++) {
+    const cols = 6 + (row % 2);
+    for (let col = 0; col < cols; col++) {
+      const jitterX = ((n * 53) % 10) - 5;
+      const jitterY = ((n * 37) % 10) - 5;
+      const leftPct = Math.min(94, Math.max(2, ((col + 0.5) / cols) * 92 + 4 + jitterX * 0.3));
+      const topPct = Math.min(94, Math.max(2, ((row + 0.5) / rows) * 92 + 4 + jitterY * 0.3));
+      const isPrize = n % 9 === 0 && n < 30;
+      dots.push({
+        left: `${leftPct.toFixed(1)}%`,
+        top: `${topPct.toFixed(1)}%`,
+        size: 13 + (n % 5),
+        color: palette[n % palette.length],
+        img: isPrize ? prizeImgs[Math.floor(n / 9) % prizeImgs.length] : undefined,
+        delay: (n % 10) * 0.07,
+      });
+      n++;
+    }
+  }
+  return dots;
+}
+
+const CAPSULE_FILL_DOTS = buildCapsuleFillDots();
 
 interface PlushGeoJson {
   w: number;
@@ -515,6 +570,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   isResetting = false,
   tuning = DEFAULT_PHYSICS_TUNING,
   sandboxMode = false,
+  onCapsulePlayed,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [engineReady, setEngineReady] = useState(false);
@@ -532,6 +588,55 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const [showStrongGrip, setShowStrongGrip] = useState(false);
   const [spectateLiveActive, setSpectateLiveActive] = useState(false);
   const [spectatePhase, setSpectatePhase] = useState<string>('');
+
+  // 캡슐토이(#15) 전용 상태 — 크레인 물리와 무관한 별도 플레이 흐름
+  const [capsuleTicketsUsed, setCapsuleTicketsUsed] = useState<1 | 2 | 3>(1);
+  const [capsuleSpinning, setCapsuleSpinning] = useState(false);
+  const [capsuleReadyToPull, setCapsuleReadyToPull] = useState(false);
+  const [capsuleResult, setCapsuleResult] = useState<{ won: boolean; capsule: (typeof CAPSULE_PRIZES)[number]; rewardAmount: number } | null>(null);
+  const [capsuleError, setCapsuleError] = useState('');
+
+  const handleCapsuleStart = useCallback(() => {
+    setCapsuleError('');
+    setCapsuleResult(null);
+    setCapsuleReadyToPull(true);
+  }, []);
+
+  const handleCapsulePull = useCallback(async () => {
+    if (!capsuleReadyToPull || capsuleSpinning) return;
+    if (!selectedMember || selectedMemberTickets < capsuleTicketsUsed) return;
+    setCapsuleError('');
+    setCapsuleSpinning(true);
+    try {
+      const resp = await fetch('/api/gacha/capsule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member: selectedMember, machineIndex, ticketsUsed: capsuleTicketsUsed }),
+      });
+      const data = await resp.json();
+      await new Promise((r) => setTimeout(r, 1800));
+      if (!resp.ok || !data.success) {
+        setCapsuleError(data.message || '캡슐 뽑기 실패');
+        return;
+      }
+      const capsule = CAPSULE_PRIZES.find((c) => c.key === data.capsule?.key) || CAPSULE_PRIZES[0];
+      const rewardAmount = Number(data.rewardAmount || 0.003);
+      setCapsuleResult({ won: !!data.won, capsule, rewardAmount });
+      onCapsulePlayed?.({
+        won: !!data.won,
+        winRecord: data.winRecord || null,
+        ticketsByMember: data.ticketsByMember || {},
+        message: data.won
+          ? `🎁 ${capsule.label} 당첨! +${rewardAmount} SOL`
+          : `꽝... (${CAPSULE_WIN_RATES[capsuleTicketsUsed]}% 도전)`,
+      });
+    } catch (e: any) {
+      setCapsuleError(e?.message || '네트워크 오류');
+    } finally {
+      setCapsuleSpinning(false);
+      setCapsuleReadyToPull(false);
+    }
+  }, [capsuleReadyToPull, capsuleSpinning, selectedMember, selectedMemberTickets, capsuleTicketsUsed, machineIndex, onCapsulePlayed]);
   const [isMachinePickerOpen, setIsMachinePickerOpen] = useState(false);
   const [pickerCategory, setPickerCategory] = useState<'all' | GachaMachineCategory>('all');
   const [activeCategory, setActiveCategory] = useState<GachaMachineCategory | 'all'>(() => getMachineCategory(machineIndex));
@@ -3433,6 +3538,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           const figureCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'figure').length;
           const plushCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'plush').length;
           const pusherCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'pusher').length;
+          const capsuleCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'capsule').length;
           const handleSelectCategory = (cat: GachaMachineCategory | 'all') => {
             setActiveCategory(cat);
             if (cat !== 'all' && getMachineCategory(machineIndex) !== cat) {
@@ -3453,6 +3559,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   { key: 'figure' as const, label: '피규어', icon: '📦', count: figureCount, activeCls: 'bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-sm shadow-cyan-500/20' },
                   { key: 'plush' as const, label: '인형', icon: '🧸', count: plushCount, activeCls: 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-100 shadow-sm shadow-fuchsia-500/20' },
                   { key: 'pusher' as const, label: '밀판', icon: '⚡', count: pusherCount, activeCls: 'bg-amber-500/25 border-amber-400 text-amber-100 shadow-sm shadow-amber-500/20' },
+                  { key: 'capsule' as const, label: '캡슐', icon: '🎲', count: capsuleCount, activeCls: 'bg-rose-500/25 border-rose-400 text-rose-100 shadow-sm shadow-rose-500/20' },
                 ] as const
               ).map((tab) => {
                 const isCatActive = activeCategory === tab.key;
@@ -3647,6 +3754,113 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       </div>
 
       <div className={`relative w-full bg-[#040c14] select-none ${isFocusedMode ? 'flex-1 min-h-[360px]' : 'h-[300px] sm:h-[450px]'}`}>
+      {isCapsuleSlot(machineIndex) ? (
+        <div className="relative w-full h-full flex items-center justify-center p-4 sm:p-6">
+          <style>{`
+            @keyframes capsule-churn {
+              0%, 100% { transform: translate(0,0) rotate(0deg); }
+              25% { transform: translate(-4px, 5px) rotate(-10deg); }
+              50% { transform: translate(4px, -4px) rotate(8deg); }
+              75% { transform: translate(-3px, -5px) rotate(-5deg); }
+            }
+          `}</style>
+          <div className="relative w-full max-w-[380px] aspect-[4/5] rounded-[2rem] bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-700 p-4">
+            <div className="absolute inset-x-6 top-3 h-9 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-center text-[11px] font-black text-rose-200 tracking-wider">
+              CAPSULE TOY
+            </div>
+            {/* 캡슐토이 드럼 — 내부가 살짝 비치면서 캡슐이 약 90% 가득 차있음 */}
+            <div className="absolute left-5 right-16 top-16 bottom-24 rounded-[1.5rem] bg-slate-900/70 border-4 border-slate-700/90 overflow-hidden backdrop-blur-[1px]">
+              <div className="absolute inset-0 bg-gradient-to-b from-cyan-400/5 to-transparent" />
+              {CAPSULE_FILL_DOTS.map((d, i) => (
+                <div
+                  key={i}
+                  className="absolute rounded-full border border-white/25 shadow-sm overflow-hidden"
+                  style={{
+                    left: d.left,
+                    top: d.top,
+                    width: d.size,
+                    height: d.size,
+                    background: d.img ? undefined : d.color,
+                    transform: 'translate(-50%, -50%)',
+                    animation: capsuleSpinning ? `capsule-churn ${0.45 + (i % 3) * 0.08}s ease-in-out infinite` : undefined,
+                    animationDelay: capsuleSpinning ? `${d.delay}s` : undefined,
+                  }}
+                >
+                  {d.img && <img src={d.img} alt="" className="w-full h-full object-cover" />}
+                </div>
+              ))}
+              <div className="absolute left-2 bottom-1.5 text-[9px] font-bold text-slate-400/70 bg-slate-950/50 px-1.5 py-0.5 rounded">
+                제로투 · 나미 · 요르 포져 + 다수의 꽝 캡슐
+              </div>
+            </div>
+
+            {/* 레버 — 뽑기 시작을 눌러야만 반응함 */}
+            <div className="absolute right-4 top-20 bottom-24 w-12 flex flex-col items-center justify-center">
+              <button
+                type="button"
+                onClick={handleCapsulePull}
+                disabled={!capsuleReadyToPull || capsuleSpinning}
+                aria-label="레버 돌리기"
+                className={`w-3 h-28 rounded-full relative cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                  capsuleReadyToPull && !capsuleSpinning ? 'bg-rose-400 shadow-[0_0_18px_rgba(251,113,133,0.8)]' : 'bg-slate-600'
+                }`}
+              >
+                <div
+                  className={`absolute left-1/2 top-1/2 w-14 h-4 -ml-7 -mt-2 rounded-full border shadow-lg origin-center transition-transform duration-700 ${
+                    capsuleReadyToPull && !capsuleSpinning
+                      ? 'bg-gradient-to-r from-rose-300 to-rose-500 border-rose-200 animate-pulse'
+                      : 'bg-gradient-to-r from-slate-400 to-slate-500 border-slate-300'
+                  }`}
+                  style={{ transform: `rotate(${capsuleSpinning ? 360 : 0}deg)` }}
+                />
+                <div className="absolute left-1/2 top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full bg-slate-200 border-4 border-slate-500" />
+              </button>
+              <div className="mt-3 text-[10px] font-black text-slate-300">LEVER</div>
+            </div>
+
+            {/* 배출구 */}
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-6 w-32 h-16 rounded-b-3xl rounded-t-xl bg-slate-900 border border-slate-700 flex items-end justify-center pb-2">
+              <div
+                className={`w-12 h-12 rounded-full border-2 shadow-xl transition-all duration-500 overflow-hidden bg-slate-950 ${
+                  capsuleResult && !capsuleSpinning ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+                }`}
+                style={{ borderColor: capsuleResult ? capsuleResult.capsule.ring : '#475569' }}
+              >
+                {capsuleResult && <img src={capsuleResult.capsule.img} alt={capsuleResult.capsule.label} className="w-full h-full object-cover" />}
+              </div>
+            </div>
+          </div>
+
+          {capsuleReadyToPull && !capsuleSpinning && !capsuleResult && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
+              <div className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 border-2 border-rose-100 text-white font-black text-base sm:text-xl tracking-tight shadow-[0_0_35px_rgba(244,63,94,0.85)] animate-bounce">
+                🕹️ 레버를 돌려주세요!
+              </div>
+            </div>
+          )}
+          {capsuleSpinning && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
+              <div className="px-5 py-2.5 rounded-2xl bg-slate-900/90 border-2 border-cyan-400/60 text-cyan-200 font-black text-sm sm:text-lg tracking-tight shadow-lg animate-pulse">
+                🌀 캡슐이 섞이는 중...
+              </div>
+            </div>
+          )}
+          {capsuleResult && !capsuleSpinning && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
+              <div
+                className={`px-6 py-3 rounded-2xl border-2 text-white font-black text-xl sm:text-3xl tracking-tight shadow-[0_0_40px_rgba(16,185,129,0.6)] animate-bounce ${
+                  capsuleResult.won
+                    ? 'bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 border-yellow-100 text-slate-950'
+                    : 'bg-slate-800/95 border-slate-600'
+                }`}
+              >
+                {capsuleResult.won ? `🎉 ${capsuleResult.capsule.label} 당첨!` : '😢 꽝...'}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
         <div ref={mountRef} className="w-full h-full" />
 
         {isMachineSuspended && !isAdmin && (
@@ -3875,10 +4089,76 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             </div>
           </div>
         )}
+        </>
+      )}
       </div>
 
       <div className="p-4 bg-gradient-to-b from-slate-900 to-slate-950 border-t border-slate-800">
-        {phase === 'idle' ? (
+        {isCapsuleSlot(machineIndex) ? (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-center">
+              <button
+                type="button"
+                disabled={capsuleSpinning}
+                onClick={onPrevMachine}
+                className="inline-flex items-center justify-center gap-1 px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-rose-400/60 text-slate-200 hover:text-rose-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>이전 뽑기</span>
+              </button>
+              <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
+                <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
+              </div>
+              <button
+                type="button"
+                disabled={capsuleSpinning}
+                onClick={onNextMachine}
+                className="inline-flex items-center justify-center gap-1 px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-rose-400/60 text-slate-200 hover:text-rose-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+              >
+                <span>다음 뽑기</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-3 gap-1.5 shrink-0">
+                {([1, 2, 3] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setCapsuleTicketsUsed(n)}
+                    disabled={capsuleSpinning || capsuleReadyToPull}
+                    className={`px-2.5 py-2 rounded-xl border text-[11px] font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      capsuleTicketsUsed === n
+                        ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {n}장
+                    <div className="text-[9px] opacity-80">{CAPSULE_WIN_RATES[n]}%</div>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={capsuleReadyToPull || capsuleSpinning || !selectedMember || selectedMemberTickets < capsuleTicketsUsed}
+                onClick={handleCapsuleStart}
+                className="flex-1 sm:flex-none px-5 sm:px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-400 via-fuchsia-400 to-amber-400 hover:from-rose-300 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              >
+                {capsuleSpinning
+                  ? '🌀 섞는 중...'
+                  : capsuleReadyToPull
+                  ? '🕹️ 레버를 돌려주세요!'
+                  : !selectedMember
+                  ? '유저를 먼저 선택하세요'
+                  : selectedMemberTickets < capsuleTicketsUsed
+                  ? '뽑기권 부족'
+                  : `🎲 뽑기 시작 (${capsuleTicketsUsed}장)`}
+              </button>
+            </div>
+            {capsuleError && <div className="w-full text-center text-[11px] text-rose-300 font-bold">{capsuleError}</div>}
+          </div>
+        ) : phase === 'idle' ? (
           <div className="flex flex-col md:flex-row items-center justify-between gap-3">
             <div className="text-xs text-slate-300 text-center md:text-left space-y-0.5">
               <div>
@@ -4181,6 +4461,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     { key: 'figure' as const, label: '📦 피규어' },
                     { key: 'plush' as const, label: '🧸 인형' },
                     { key: 'pusher' as const, label: '⚡ 밀판' },
+                    { key: 'capsule' as const, label: '🎲 캡슐' },
                   ] as const
                 ).map((t) => (
                   <button
