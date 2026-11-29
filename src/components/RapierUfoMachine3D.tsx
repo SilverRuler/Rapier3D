@@ -214,6 +214,52 @@ function buildCapsuleFillDots(): CapsuleFillDot[] {
 
 const CAPSULE_FILL_DOTS = buildCapsuleFillDots();
 
+// 밀판(#14) 포켓몬 캡슐과 동일한 "투톤(상단 흰색/하단 색상) + 적도 밴드 + 광택" 입체 캡슐 룩을 CSS로 재현
+function CapsuleBall({
+  color,
+  img,
+  size,
+  glow = false,
+}: {
+  color: string;
+  img?: string;
+  size: number | string;
+  glow?: boolean;
+}) {
+  const sizeStyle = typeof size === 'number' ? `${size}px` : size;
+  return (
+    <div
+      className={`relative rounded-full overflow-hidden transition-shadow ${glow ? 'ring-2 ring-white/80' : ''}`}
+      style={{
+        width: sizeStyle,
+        height: sizeStyle,
+        background: `linear-gradient(180deg, #f8fafc 0%, #f8fafc 44%, #1e293b 44%, #1e293b 50%, ${color} 50%, ${color} 100%)`,
+        boxShadow:
+          'inset -3px -3px 6px rgba(0,0,0,0.35), inset 3px 3px 5px rgba(255,255,255,0.55), 0 2px 5px rgba(0,0,0,0.45)',
+      }}
+    >
+      {img && (
+        <div
+          className="absolute left-1/2 top-1/2 rounded-full overflow-hidden border border-white/40 shadow-sm"
+          style={{ width: '58%', height: '58%', transform: 'translate(-50%, -50%)' }}
+        >
+          <img src={img} alt="" className="w-full h-full object-cover" />
+        </div>
+      )}
+      <div
+        className="absolute rounded-full pointer-events-none"
+        style={{
+          left: '14%',
+          top: '9%',
+          width: '34%',
+          height: '20%',
+          background: 'radial-gradient(ellipse at center, rgba(255,255,255,0.85), rgba(255,255,255,0) 70%)',
+        }}
+      />
+    </div>
+  );
+}
+
 interface PlushGeoJson {
   w: number;
   h: number;
@@ -621,7 +667,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const [capsuleReadyToPull, setCapsuleReadyToPull] = useState(false);
   const [capsuleResult, setCapsuleResult] = useState<{ won: boolean; capsule: CapsuleVisual; rewardAmount: number } | null>(null);
   const [capsuleError, setCapsuleError] = useState('');
-  const [capsuleTravel, setCapsuleTravel] = useState<{ capsule: CapsuleVisual; phase: 'start' | 'end' } | null>(null);
+  const [capsuleTravel, setCapsuleTravel] = useState<{ capsule: CapsuleVisual; phase: 'start' | 'end'; startLeft: string; startTop: string } | null>(null);
+  const [capsuleSelectedDotIndex, setCapsuleSelectedDotIndex] = useState<number | null>(null);
 
   const handleCapsuleStart = useCallback(() => {
     setCapsuleError('');
@@ -681,13 +728,24 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         : CAPSULE_PRIZES.find((c) => c.key === capsuleKey) || MISS_CAPSULE;
       const rewardAmount = 0.003;
 
-      // 흔들림이 멈춘 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션
+      // 드럼 안에 실제로 섞여있던 캡슐들 중, 결과와 같은 종류(당첨=같은 캐릭터 이미지 / 꽝=일반 캡슐) 하나를 골라
+      // 그 위치에서부터 배출구로 떨어지게 해서 "그 무더기 중 하나가 진짜로 뽑힌" 느낌을 줌
+      const matching = CAPSULE_FILL_DOTS.map((d, idx) => ({ d, idx })).filter(({ d }) =>
+        capsule.img ? d.img === capsule.img : !d.img
+      );
+      const pickedPool = matching.length > 0 ? matching : CAPSULE_FILL_DOTS.map((d, idx) => ({ d, idx }));
+      const picked = pickedPool[Math.floor(Math.random() * pickedPool.length)];
+
+      // 흔들림이 멈춘 뒤: 고른 캡슐을 잠깐 반짝이게 강조 → 그 위치에서 배출구로 흘러나오는 모션
       setCapsuleSpinning(false);
-      setCapsuleTravel({ capsule, phase: 'start' });
+      setCapsuleSelectedDotIndex(picked.idx);
+      await new Promise((r) => setTimeout(r, 260));
+      setCapsuleTravel({ capsule, phase: 'start', startLeft: picked.d.left, startTop: picked.d.top });
       await new Promise((r) => setTimeout(r, 40));
-      setCapsuleTravel({ capsule, phase: 'end' });
+      setCapsuleTravel({ capsule, phase: 'end', startLeft: picked.d.left, startTop: picked.d.top });
       await new Promise((r) => setTimeout(r, 820));
       setCapsuleTravel(null);
+      setCapsuleSelectedDotIndex(null);
 
       setCapsuleResult({ won, capsule, rewardAmount });
       if (won && soundEnabledRef.current) {
@@ -3859,24 +3917,41 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             {/* 캡슐토이 드럼 — 내부가 살짝 비치면서 캡슐이 약 90% 가득 차있음 */}
             <div className="absolute left-5 right-16 top-16 bottom-24 rounded-[1.5rem] bg-slate-900/70 border-4 border-slate-700/90 overflow-hidden backdrop-blur-[1px]">
               <div className="absolute inset-0 bg-gradient-to-b from-cyan-400/5 to-transparent" />
-              {CAPSULE_FILL_DOTS.map((d, i) => (
+              {CAPSULE_FILL_DOTS.map((d, i) =>
+                i === capsuleSelectedDotIndex && capsuleTravel ? null : (
+                  <div
+                    key={i}
+                    className="absolute"
+                    style={{
+                      left: d.left,
+                      top: d.top,
+                      width: d.size,
+                      height: d.size,
+                      transform: 'translate(-50%, -50%)',
+                      animation: capsuleSpinning ? `capsule-churn ${0.45 + (i % 3) * 0.08}s ease-in-out infinite` : undefined,
+                      animationDelay: capsuleSpinning ? `${d.delay}s` : undefined,
+                    }}
+                  >
+                    <CapsuleBall color={d.color} img={d.img} size="100%" glow={i === capsuleSelectedDotIndex} />
+                  </div>
+                )
+              )}
+              {capsuleTravel && (
                 <div
-                  key={i}
-                  className="absolute rounded-full border border-white/25 shadow-sm overflow-hidden"
+                  className="absolute z-20"
                   style={{
-                    left: d.left,
-                    top: d.top,
-                    width: d.size,
-                    height: d.size,
-                    background: d.img ? undefined : d.color,
-                    transform: 'translate(-50%, -50%)',
-                    animation: capsuleSpinning ? `capsule-churn ${0.45 + (i % 3) * 0.08}s ease-in-out infinite` : undefined,
-                    animationDelay: capsuleSpinning ? `${d.delay}s` : undefined,
+                    left: capsuleTravel.phase === 'start' ? capsuleTravel.startLeft : '50%',
+                    top: capsuleTravel.phase === 'start' ? capsuleTravel.startTop : '97%',
+                    width: 40,
+                    height: 40,
+                    transform: `translate(-50%, -50%) rotate(${capsuleTravel.phase === 'start' ? 0 : 420}deg) scale(${capsuleTravel.phase === 'start' ? 1 : 0.55})`,
+                    transition: 'left 760ms cubic-bezier(0.6,0,0.85,0.35), top 760ms cubic-bezier(0.6,0,0.85,0.35), transform 760ms ease-in',
+                    opacity: capsuleTravel.phase === 'start' ? 1 : 0.15,
                   }}
                 >
-                  {d.img && <img src={d.img} alt="" className="w-full h-full object-cover" />}
+                  <CapsuleBall color={capsuleTravel.capsule.ring} img={capsuleTravel.capsule.img} size="100%" glow />
                 </div>
-              ))}
+              )}
               <div className="absolute left-2 bottom-1.5 text-[9px] font-bold text-slate-400/70 bg-slate-950/50 px-1.5 py-0.5 rounded">
                 제로투 · 나미 · 요르 포져 + 다수의 꽝 캡슐
               </div>
@@ -3909,39 +3984,13 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             {/* 배출구 */}
             <div className="absolute left-1/2 -translate-x-1/2 bottom-6 w-32 h-16 rounded-b-3xl rounded-t-xl bg-slate-900 border border-slate-700 flex items-end justify-center pb-2">
               <div
-                className={`w-12 h-12 rounded-full border-2 shadow-xl transition-all duration-500 overflow-hidden bg-slate-950 ${
-                  capsuleResult && !capsuleSpinning ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+                className={`w-12 h-12 transition-all duration-500 ${
+                  capsuleResult && !capsuleSpinning ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-75'
                 }`}
-                style={{ borderColor: capsuleResult ? capsuleResult.capsule.ring : '#475569' }}
               >
-                {capsuleResult &&
-                  (capsuleResult.capsule.img ? (
-                    <img src={capsuleResult.capsule.img} alt={capsuleResult.capsule.label} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-[10px] font-black">꽝</div>
-                  ))}
+                {capsuleResult && <CapsuleBall color={capsuleResult.capsule.ring} img={capsuleResult.capsule.img} size="100%" />}
               </div>
             </div>
-
-            {/* 레버를 돌린 뒤, 당첨(혹은 꽝) 캡슐 1개가 드럼에서 배출구로 흘러나오는 모션 */}
-            {capsuleTravel && (
-              <div
-                className="absolute w-11 h-11 rounded-full border-2 shadow-2xl overflow-hidden z-30 bg-slate-950"
-                style={{
-                  left: '50%',
-                  borderColor: capsuleTravel.capsule.ring,
-                  top: capsuleTravel.phase === 'start' ? '46%' : '79%',
-                  transform: `translateX(-50%) rotate(${capsuleTravel.phase === 'start' ? 0 : 540}deg)`,
-                  transition: 'top 820ms cubic-bezier(0.56,0,0.84,0.4), transform 820ms ease-out',
-                }}
-              >
-                {capsuleTravel.capsule.img ? (
-                  <img src={capsuleTravel.capsule.img} alt={capsuleTravel.capsule.label} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400 text-[9px] font-black">꽝</div>
-                )}
-              </div>
-            )}
           </div>
 
           {capsuleReadyToPull && !capsuleSpinning && !capsuleResult && (
