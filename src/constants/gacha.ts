@@ -44,12 +44,12 @@ export const GACHA_PHYSICS = {
   LOCK_TTL_MS: 25 * 1000,
 };
 
-export const GACHA_SLOT_X = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as const;
-export const GACHA_TOTAL_SLOTS = 14;
+export const GACHA_SLOT_X = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as const;
+export const GACHA_TOTAL_SLOTS = 15;
 export const GACHA_MACHINE_COUNT = GACHA_TOTAL_SLOTS;
-export const GACHA_ALL_SLOT_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
+export const GACHA_ALL_SLOT_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 
-export type GachaMachineCategory = 'figure' | 'plush' | 'pusher';
+export type GachaMachineCategory = 'figure' | 'plush' | 'pusher' | 'capsule';
 
 export function getMachineDocId(machineIndex: number): string {
   const safeIdx = Math.max(0, Math.min(GACHA_MACHINE_COUNT - 1, Math.floor(machineIndex || 0)));
@@ -80,6 +80,7 @@ export const GACHA_SLOT_BOX_DIMS = [
   { w: 0.56, h: 0.54, d: 1.36, mass: 1.34 }, // #12 시노부(피규어)
   { w: 0.53, h: 0.44, d: 1.54, mass: 1.58 }, // #13 마키마(인형)
   { w: 0.33, h: 0.28, d: 0.33, mass: 0.42 }, // #14 포켓몬(밀판 · 소형 캡슐)
+  { w: 0.34, h: 0.34, d: 0.34, mass: 0.30 }, // #15 캡슐토이(캡슐)
 ] as const;
 
 export function isPlushSlot(slotIndex: number): boolean {
@@ -90,11 +91,16 @@ export function isPusherSlot(slotIndex: number): boolean {
   return slotIndex === 13;
 }
 
+export function isCapsuleSlot(slotIndex: number): boolean {
+  return slotIndex === 14;
+}
+
 export function isFigureSlot(slotIndex: number): boolean {
-  return !isPlushSlot(slotIndex) && !isPusherSlot(slotIndex);
+  return !isPlushSlot(slotIndex) && !isPusherSlot(slotIndex) && !isCapsuleSlot(slotIndex);
 }
 
 export function getMachineCategory(slotIndex: number): GachaMachineCategory {
+  if (isCapsuleSlot(slotIndex)) return 'capsule';
   if (isPusherSlot(slotIndex)) return 'pusher';
   if (isPlushSlot(slotIndex)) return 'plush';
   return 'figure';
@@ -299,7 +305,7 @@ export function getSandboxRedBarHalfZ(machineIndex: number): number {
 
 export const GACHA_COLOR_THEMES: GachaColorTheme[] = [
   'purple', 'rose', 'cyan', 'gold', 'rose', 'rose',
-  'cyan', 'cyan', 'cyan', 'purple', 'gold', 'purple', 'rose', 'gold',
+  'cyan', 'cyan', 'cyan', 'purple', 'gold', 'purple', 'rose', 'gold', 'rose',
 ];
 
 export const GACHA_DEFAULT_REWARD_AMOUNT = 0.01;
@@ -309,7 +315,7 @@ export const GACHA_DEFAULT_REWARD_AMOUNT = 0.01;
  */
 export const GACHA_SLOT_REWARD_AMOUNTS = [
   0.0015, 0.001, 0.0025, 0.001, 0.001, 0.002,
-  0.0025, 0.001, 0.002, 0.003, 0.001, 0.0015, 0.001, 0.001,
+  0.0025, 0.001, 0.002, 0.003, 0.001, 0.0015, 0.001, 0.001, 0.003,
 ] as const;
 
 export function getBoxRewardAmount(slotIndex: number): number {
@@ -366,6 +372,7 @@ export const GACHA_SLOT_LABELS = [
   '시노부 피규어 #12',
   '마키마 인형 #13',
   '포켓몬 밀판 #14',
+  '캡슐토이 뽑기 #15',
 ] as const;
 
 export const GACHA_SLOT_SHORT_LABELS = [
@@ -383,6 +390,7 @@ export const GACHA_SLOT_SHORT_LABELS = [
   '12.시노부(피규어)',
   '13.마키마(인형)',
   '14.포켓몬(밀판)',
+  '15.캡슐토이(캡슐)',
 ] as const;
 
 export const GACHA_SLOT_DIFFICULTY_TEXT = [
@@ -400,6 +408,7 @@ export const GACHA_SLOT_DIFFICULTY_TEXT = [
   '난이도 5.5 (피규어)',
   '난이도 7.5 (인형)',
   '난이도 6.5 (밀판)',
+  '난이도 - (캡슐토이)',
 ] as const;
 
 export function getMachineLabel(machineIndex: number): string {

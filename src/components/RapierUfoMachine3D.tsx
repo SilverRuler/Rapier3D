@@ -2181,6 +2181,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           turnStartQuats: new Map<string, [number, number, number, number]>(),
           liftStartY: new Map<string, number>(),
           effectTriggeredThisTurn: false,
+          balanceCatchTurn: false,
           nearNearTriggeredThisTurn: false,
           lastHeadYForStall: homeY,
           descendStallTimer: 0,
@@ -2588,7 +2589,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
 
             if (sim.targetHeadY <= localDropY || sim.descendStallTimer >= 0.45) {
               sim.phaseTimer = 0;
-              setArmTorques(tuningRef.current.closeTorque);
+              // 실제 기계처럼 매 플레이마다 집게 체결력이 완전히 동일하지 않도록 ±6% 오차를 둠
+              setArmTorques(tuningRef.current.closeTorque * (0.94 + Math.random() * 0.12));
               setCranePhase('closing');
               playTone(330, 0.1, 'square', 0.05);
             }
@@ -2604,6 +2606,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               sim.liftTopHoldTimer = 0;
               sim.releaseClearTimer = 0;
               sim.effectTriggeredThisTurn = false;
+              sim.balanceCatchTurn = false;
               sim.liftStartY.clear();
               for (const ent of prizeEntities.values()) {
                 sim.liftStartY.set(ent.data.id, ent.body.translation().y);
@@ -2638,7 +2641,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     const maxCenterDz = Math.min(0.24, Math.max(0.20, dims.d * 0.16));
                     if (centerDx <= maxCenterDx && centerDz <= maxCenterDz) {
                       sim.effectTriggeredThisTurn = true;
+                      sim.balanceCatchTurn = true;
                       triggerBalanceCatch();
+                      // 들어올린 뒤 의도적으로 힘을 살짝 빼서, 원위치 복귀 대신 다른 낙하로 이어지게 함
+                      setArmTorques(tuningRef.current.liftTorque * 0.62);
+                      setArmTargets(0.10);
                       break;
                     }
                   } else {
@@ -2657,7 +2664,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             }
 
             const reachedTop = prevTargetY >= effectiveLiftY - 0.005;
-            if (isPlushMachine && !sim.plushStrongGripTurn) {
+            if (!isFourProngMachine && sim.balanceCatchTurn) {
+              const liftProg = Math.max(0, Math.min(1, (sim.targetHeadY - effectiveDropY) / Math.max(0.5, effectiveLiftY - effectiveDropY)));
+              const softT = Math.max(0, Math.min(1, (liftProg - 0.35) / 0.65));
+              setArmTorques(tuningRef.current.liftTorque * (0.72 - 0.34 * softT));
+              setArmTargets(0.08 + softT * 0.16);
+            } else if (isPlushMachine && !sim.plushStrongGripTurn) {
               const liftProg = Math.max(0, Math.min(1, (sim.targetHeadY - effectiveDropY) / Math.max(0.5, effectiveLiftY - effectiveDropY)));
               if (liftProg > 0.45) {
                 const softT = (liftProg - 0.45) / 0.55;
@@ -2666,7 +2678,10 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               }
             }
             if (reachedTop) {
-              if (isPlushMachine && !sim.liftTopBumpApplied) {
+              if (!isFourProngMachine && sim.balanceCatchTurn && !sim.liftTopBumpApplied) {
+                sim.liftTopBumpApplied = true;
+                headBody.applyImpulse({ x: (Math.random() - 0.5) * 2.2, y: -2.0, z: (Math.random() - 0.5) * 2.2 }, true);
+              } else if (isPlushMachine && !sim.liftTopBumpApplied) {
                 sim.liftTopBumpApplied = true;
                 const bumpScale = sim.plushStrongGripTurn ? 0.35 : 1.0;
                 const jx = (Math.random() - 0.5) * 4.8 * bumpScale;
@@ -2704,7 +2719,14 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 playTone(493.88, 0.1);
               } else {
                 sim.releaseClearTimer = 0;
-                setArmTorques(Math.max(12, tuningRef.current.liftTorque * 2.2));
+                // 밸런스 캐치(아슬아슬하게 중앙을 벗어나 집힌 경우)는 release 전환 시
+                // 토크를 다시 꽉 올리지 않고 느슨하게 유지해서, 들어올린 뒤 그대로
+                // 원위치처럼 안착하는 대신 운반 중 흔들림에 따라 실제로 떨어질 수 있게 함
+                setArmTorques(
+                  sim.balanceCatchTurn
+                    ? Math.max(8, tuningRef.current.liftTorque * 1.1)
+                    : Math.max(12, tuningRef.current.liftTorque * 2.2)
+                );
                 setCranePhase('releasing');
                 playTone(392, 0.1);
               }
