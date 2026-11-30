@@ -2735,7 +2735,7 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Ticket className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-rose-300">신규 캡슐토이(#15) 오픈!</strong> 상단 카테고리의 <strong className="text-white">[캡슐]</strong> 탭에서 입장할 수 있으며, 크레인 조작 없이 <strong className="text-amber-300">뽑기권 1장 걸기(당첨 10%) / 2장 걸기(25%) / 3장 걸기(40%)</strong>를 선택해 레버만 돌리면 됩니다. 당첨 시 <strong className="text-white">제로투 · 나미 · 요르 포져</strong> 중 한 명이 <strong className="text-emerald-300">0.003 SOL</strong>과 함께 배출구로 떨어집니다. 드럼 속 캡슐들도 밀판과 동일한 입체(투톤+밴드) 룩으로 다듬었고, 레버를 돌리면 실제로 그 무더기 중 하나가 뽑혀 떨어지는 모션이 재생됩니다.
+                          <strong className="text-rose-300">신규 캡슐토이(#15) 오픈!</strong> 상단 카테고리의 <strong className="text-white">[캡슐]</strong> 탭에서 입장할 수 있으며, 크레인 조작 없이 <strong className="text-amber-300">뽑기권 1장 걸기(당첨 10%) / 2장 걸기(25%) / 3장 걸기(40%)</strong>를 선택해 레버만 돌리면 됩니다. 당첨 시 <strong className="text-white">제로투 · 나미 · 요르 포져</strong> 중 한 명이 <strong className="text-emerald-300">0.005 SOL</strong>과 함께 배출구로 떨어집니다. 드럼 속 캡슐들도 밀판과 동일한 입체(투톤+밴드) 룩으로 다듬었고, 레버를 돌리면 실제로 그 무더기 중 하나가 뽑혀 떨어지는 모션이 재생됩니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
