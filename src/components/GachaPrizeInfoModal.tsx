@@ -16,7 +16,7 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
   currentMachineIndex,
   onSelectMachine,
 }) => {
-  const [filter, setFilter] = useState<'all' | 'figure' | 'plush' | 'pusher' | 'capsule'>('all');
+  const [filter, setFilter] = useState<'all' | 'figure' | 'plush' | 'pusher' | 'capsule' | 'slot'>('all');
 
   if (!isOpen) return null;
 
@@ -24,13 +24,25 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
   const plushCount = PRIZE_SPECS.filter((s) => s.isPlush).length;
   const pusherCount = PRIZE_SPECS.filter((s) => s.isPusher).length;
   const capsuleCount = PRIZE_SPECS.filter((s) => s.isCapsule).length;
+  const slotCount = 1; // 777 슬롯머신 (4600 프로토타입, PRIZE_SPECS와 무관한 별도 미니게임)
   const filtered = PRIZE_SPECS.filter((s) => {
     if (filter === 'figure') return !s.isPlush && !s.isPusher && !s.isCapsule;
     if (filter === 'plush') return s.isPlush;
     if (filter === 'pusher') return Boolean(s.isPusher);
     if (filter === 'capsule') return Boolean(s.isCapsule);
+    if (filter === 'slot') return false;
     return true;
   });
+  const showSlotCard = filter === 'all' || filter === 'slot';
+  // 서버 /api/gacha/slot과 동일한 심볼/가중치/보상 테이블 (전체 당첨률 12%)
+  const SLOT_PROB_TABLE = [
+    { key: 'seven', label: '7⃣', pct: 0.36, reward: 0.01 },
+    { key: 'diamond', label: '💎', pct: 0.84, reward: 0.007 },
+    { key: 'star', label: '⭐', pct: 1.8, reward: 0.005 },
+    { key: 'bell', label: '🔔', pct: 2.4, reward: 0.005 },
+    { key: 'lemon', label: '🍋', pct: 3.0, reward: 0.003 },
+    { key: 'cherry', label: '🍒', pct: 3.6, reward: 0.003 },
+  ];
 
   return (
     <div
@@ -51,11 +63,11 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
               <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-2 flex-wrap">
                 <span>뽑기 상품 전체 스펙 정보</span>
                 <span className="px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-[10px] font-mono">
-                  총 {PRIZE_SPECS.length}종 (피규어 {figureCount} · 인형 {plushCount} · 밀판 {pusherCount} · 캡슐 {capsuleCount})
+                  총 {PRIZE_SPECS.length + slotCount}종 (피규어 {figureCount} · 인형 {plushCount} · 밀판 {pusherCount} · 캡슐 {capsuleCount} · 슬롯 {slotCount})
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400">
-                피규어 {figureCount}종(하시와타시 4-Bar) · 인형 {plushCount}종(산개 5개·WIN 구멍 운반) · 밀판 {pusherCount}종(캡슐 밀어내기) · 캡슐토이 {capsuleCount}종(레버 확률뽑기)
+                피규어 {figureCount}종(하시와타시 4-Bar) · 인형 {plushCount}종(산개 5개·WIN 구멍 운반) · 밀판 {pusherCount}종(캡슐 밀어내기) · 캡슐토이 {capsuleCount}종(레버 확률뽑기) · 777 슬롯머신 {slotCount}종(레버 확률뽑기)
               </p>
             </div>
           </div>
@@ -130,6 +142,18 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
             >
               <Dice5 className="w-3.5 h-3.5" />
               <span>캡슐 ({capsuleCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('slot')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-black border cursor-pointer transition-colors ${
+                filter === 'slot'
+                  ? 'bg-red-500 text-slate-950 border-red-300'
+                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              <span>🎰</span>
+              <span>슬롯 ({slotCount})</span>
             </button>
           </div>
 
@@ -294,6 +318,42 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
               </div>
             );
           })}
+
+          {showSlotCard && (
+            <div className="p-3.5 rounded-2xl border bg-gradient-to-br from-red-950/50 to-slate-950/90 border-red-500/40 flex flex-col gap-2.5 sm:col-span-2">
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-xl bg-red-500/15 border border-red-400/50 flex items-center justify-center text-2xl shrink-0">
+                  🎰
+                </div>
+                <div>
+                  <div className="text-sm font-black text-white">777 슬롯머신</div>
+                  <div className="text-[11px] text-slate-400">
+                    레버 1회 = 뽑기권 1장 소모 · 3릴 전부 일치 시 당첨 (전체 당첨률 12%)
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {SLOT_PROB_TABLE.map((row) => (
+                  <div
+                    key={row.key}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-1.5 text-[11px]"
+                  >
+                    <span className="text-base">
+                      {row.label}
+                      {row.label}
+                      {row.label}
+                    </span>
+                    <span className="font-mono text-amber-300 font-bold">
+                      {row.pct}% · {row.reward} SOL
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="text-[10px] text-slate-500">
+                ※ 심볼별 확률의 합이 전체 당첨률(12%)입니다. 현재 4600(개발/배포 포트) 전용 프로토타입입니다.
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 푸터 */}

@@ -69,6 +69,7 @@ import {
   PrizeSpec,
 } from '@/constants/prizes';
 import { isPrizeSpanningRedAndBlueBar } from '@/lib/gachaEffects';
+import { PachinkoBoard } from '@/components/PachinkoBoard';
 
 type CameraView = 'front' | 'top' | 'right';
 
@@ -140,6 +141,24 @@ interface RapierUfoMachine3DProps {
     ticketsByMember: Record<string, any>;
     message: string;
   }) => void;
+  onSlotPlayed?: (r: {
+    won: boolean;
+    winRecord: GachaWinRecord | null;
+    ticketsByMember: Record<string, any>;
+    message: string;
+  }) => void;
+  onJankenPlayed?: (r: {
+    won: boolean;
+    winRecord: GachaWinRecord | null;
+    ticketsByMember: Record<string, any>;
+    message: string;
+  }) => void;
+  onPachinkoPlayed?: (r: {
+    won: boolean;
+    winRecord: GachaWinRecord | null;
+    ticketsByMember: Record<string, any>;
+    message: string;
+  }) => void;
 }
 
 const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 25, 3: 40 };
@@ -157,6 +176,74 @@ const CAPSULE_PRIZES: CapsuleVisual[] = [
 ];
 
 const MISS_CAPSULE: CapsuleVisual = { key: 'miss', label: '꽝', ring: '#64748b' };
+
+// 777 슬롯머신 전용 심볼 테이블 (서버의 /api/gacha/slot과 key가 1:1 대응)
+interface SlotSymbol {
+  key: string;
+  label: string;
+  reward: number;
+}
+const SLOT_SYMBOLS: SlotSymbol[] = [
+  { key: 'cherry', label: '🍒', reward: 0.003 },
+  { key: 'lemon', label: '🍋', reward: 0.003 },
+  { key: 'bell', label: '🔔', reward: 0.005 },
+  { key: 'star', label: '⭐', reward: 0.005 },
+  { key: 'diamond', label: '💎', reward: 0.007 },
+  { key: 'seven', label: '7⃣', reward: 0.01 },
+];
+const SLOT_SYMBOL_LABEL: Record<string, string> = Object.fromEntries(
+  SLOT_SYMBOLS.map((s) => [s.key, s.label])
+);
+const SLOT_IDLE_REELS = ['cherry', 'bell', 'star'];
+
+// 4300 연습실(sandboxMode)에서 뽑기권/DB를 건드리지 않고 동일 확률만 재현하기 위한 테이블.
+// 서버(/api/gacha/slot)의 가중치·당첨률과 동일하게 유지해야 함.
+const SLOT_SIM_WIN_RATE = 0.12;
+const SLOT_SIM_WEIGHTS: Record<string, number> = {
+  cherry: 30,
+  lemon: 25,
+  bell: 20,
+  star: 15,
+  diamond: 7,
+  seven: 3,
+};
+function simulateSlotLocally(): { won: boolean; reels: string[]; rewardAmount: number } {
+  const keys = SLOT_SYMBOLS.map((s) => s.key);
+  const won = Math.random() < SLOT_SIM_WIN_RATE;
+  if (won) {
+    const total = Object.values(SLOT_SIM_WEIGHTS).reduce((a, b) => a + b, 0);
+    let roll = Math.random() * total;
+    let picked = SLOT_SYMBOLS[0];
+    for (const s of SLOT_SYMBOLS) {
+      roll -= SLOT_SIM_WEIGHTS[s.key] ?? 0;
+      if (roll <= 0) {
+        picked = s;
+        break;
+      }
+    }
+    return { won: true, reels: [picked.key, picked.key, picked.key], rewardAmount: picked.reward };
+  }
+  const a = keys[Math.floor(Math.random() * keys.length)];
+  const b = keys[Math.floor(Math.random() * keys.length)];
+  let c = keys[Math.floor(Math.random() * keys.length)];
+  if (a === b && b === c) c = keys.find((k) => k !== a) || keys[0];
+  return { won: false, reels: [a, b, c], rewardAmount: 0 };
+}
+
+// 짱켄맨 — 원작 아케이드 메달게임 룰(화면에 번갈아 나오는 가위/바위/보를 보고 타이밍에 맞춰
+// 버튼을 누르는 반응속도 게임). 서버가 사이클 타이밍을 발급/판정하므로 키는 서버와 동일해야 함.
+type JankenHand = 'rock' | 'scissors' | 'paper';
+const JANKEN_HAND_EMOJI: Record<JankenHand, string> = {
+  rock: '✊',
+  scissors: '✌️',
+  paper: '🖐️',
+};
+const JANKEN_HAND_LABEL: Record<JankenHand, string> = {
+  rock: '바위',
+  scissors: '가위',
+  paper: '보',
+};
+const JANKEN_CYCLE: JankenHand[] = ['rock', 'scissors', 'paper'];
 
 // 캡슐토이(#15) 대표 썸네일 — 포켓몬 밀판(#14) 대표 이미지와 동일하게 3개 캡슐을 겹쳐서 표시
 function CapsuleTrioThumb({ className = '' }: { className?: string }) {
@@ -643,6 +730,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   tuning = DEFAULT_PHYSICS_TUNING,
   sandboxMode = false,
   onCapsulePlayed,
+  onSlotPlayed,
+  onJankenPlayed,
+  onPachinkoPlayed,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [engineReady, setEngineReady] = useState(false);
@@ -774,6 +864,485 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       setCapsuleReadyToPull(false);
     }
   }, [capsuleReadyToPull, capsuleSpinning, selectedMember, selectedMemberTickets, capsuleTicketsUsed, machineIndex, onCapsulePlayed, sandboxMode]);
+
+  // 777 슬롯머신 전용 상태 — 크레인/캡슐과 무관한 별도 플레이 흐름 (현재 4600 전용 프로토타입)
+  const [showSlotMachine, setShowSlotMachine] = useState(false);
+  const [slotSpinning, setSlotSpinning] = useState(false);
+  const [slotReels, setSlotReels] = useState<string[]>(SLOT_IDLE_REELS);
+  const [slotResult, setSlotResult] = useState<{ won: boolean; rewardAmount: number } | null>(null);
+  const [slotError, setSlotError] = useState('');
+  const slotSpinTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const handleSlotPull = useCallback(async () => {
+    if (slotSpinning) return;
+    if (!selectedMember) {
+      setSlotError('유저를 먼저 선택하세요');
+      return;
+    }
+    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    if (!sandboxMode && selectedMemberTickets < 1) {
+      setSlotError('뽑기권이 부족합니다');
+      return;
+    }
+    setSlotError('');
+    setSlotResult(null);
+    setSlotSpinning(true);
+    if (soundEnabledRef.current && leverAudioRef.current) {
+      try {
+        leverAudioRef.current.currentTime = 0;
+        leverAudioRef.current.play().catch(() => {});
+      } catch {}
+    }
+
+    // 결과 도착 전까지 심볼을 빠르게 랜덤 순환시켜 "스핀" 느낌을 줌
+    const symbolKeys = SLOT_SYMBOLS.map((s) => s.key);
+    if (slotSpinTimerRef.current) clearInterval(slotSpinTimerRef.current);
+    slotSpinTimerRef.current = setInterval(() => {
+      setSlotReels([0, 1, 2].map(() => symbolKeys[Math.floor(Math.random() * symbolKeys.length)]));
+    }, 80);
+
+    try {
+      // 연습실: 실제 DB/뽑기권에 영향 없이 동일한 확률만 로컬에서 재현
+      if (sandboxMode) {
+        await new Promise((r) => setTimeout(r, 900));
+        if (slotSpinTimerRef.current) {
+          clearInterval(slotSpinTimerRef.current);
+          slotSpinTimerRef.current = null;
+        }
+        const sim = simulateSlotLocally();
+        setSlotReels(sim.reels);
+        setSlotResult({ won: sim.won, rewardAmount: sim.rewardAmount });
+        setSlotSpinning(false);
+        if (sim.won && soundEnabledRef.current) {
+          const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
+          try {
+            if (pick) {
+              pick.currentTime = 0;
+              pick.play().catch(() => {});
+            }
+          } catch {}
+        }
+        return;
+      }
+
+      const resp = await fetch('/api/gacha/slot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member: selectedMember }),
+      });
+      const data = await resp.json();
+
+      // 최소 스핀 시간 보장 (너무 빨리 끝나면 어색함)
+      await new Promise((r) => setTimeout(r, 900));
+      if (slotSpinTimerRef.current) {
+        clearInterval(slotSpinTimerRef.current);
+        slotSpinTimerRef.current = null;
+      }
+
+      if (!resp.ok || !data.success) {
+        setSlotError(data.message || '슬롯머신 처리 실패');
+        setSlotSpinning(false);
+        return;
+      }
+
+      setSlotReels(data.reels);
+      setSlotResult({ won: !!data.won, rewardAmount: data.rewardAmount || 0 });
+      setSlotSpinning(false);
+
+      if (data.won && soundEnabledRef.current) {
+        const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
+        try {
+          if (pick) {
+            pick.currentTime = 0;
+            pick.play().catch(() => {});
+          }
+        } catch {}
+      }
+
+      onSlotPlayed?.({
+        won: !!data.won,
+        winRecord: data.winRecord || null,
+        ticketsByMember: data.ticketsByMember || {},
+        message: data.won
+          ? `🎰 777 슬롯머신 잭팟! +${data.rewardAmount} SOL`
+          : '🎰 777 슬롯머신 도전 - 꽝',
+      });
+    } catch (e: any) {
+      if (slotSpinTimerRef.current) {
+        clearInterval(slotSpinTimerRef.current);
+        slotSpinTimerRef.current = null;
+      }
+      setSlotError(e?.message || '네트워크 오류');
+      setSlotSpinning(false);
+    }
+  }, [slotSpinning, selectedMember, selectedMemberTickets, onSlotPlayed, sandboxMode]);
+
+  // 짱켄맨 전용 상태 — 크레인/캡슐/슬롯과 무관한 별도 플레이 흐름 (현재 4600 전용 프로토타입)
+  const [showJanken, setShowJanken] = useState(false);
+  const [jankenPhase, setJankenPhase] = useState<'idle' | 'cycling' | 'result'>('idle');
+  const [jankenHandIndex, setJankenHandIndex] = useState(0);
+  const [jankenResult, setJankenResult] = useState<{
+    outcome: 'win' | 'lose';
+    serverHand: JankenHand;
+    message: string;
+    ticketsAwarded?: number;
+  } | null>(null);
+  const [jankenTieFlash, setJankenTieFlash] = useState(false);
+  const [jankenError, setJankenError] = useState('');
+  const jankenRoundIdRef = useRef<string | null>(null);
+  const jankenCycleStartRef = useRef<number>(0);
+  const jankenIntervalRef = useRef<number>(300);
+  const jankenPhaseOffsetRef = useRef<number>(0);
+  const jankenTickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopJankenTicker = useCallback(() => {
+    if (jankenTickTimerRef.current) {
+      clearInterval(jankenTickTimerRef.current);
+      jankenTickTimerRef.current = null;
+    }
+  }, []);
+
+  const startJankenTicker = useCallback(() => {
+    stopJankenTicker();
+    jankenTickTimerRef.current = setInterval(() => {
+      const elapsed = Date.now() - jankenCycleStartRef.current + jankenPhaseOffsetRef.current;
+      const idx = Math.floor(elapsed / jankenIntervalRef.current) % JANKEN_CYCLE.length;
+      setJankenHandIndex(idx);
+    }, 40);
+  }, [stopJankenTicker]);
+
+  const handleJankenStart = useCallback(async () => {
+    if (jankenPhase === 'cycling') return;
+    if (!selectedMember) {
+      setJankenError('유저를 먼저 선택하세요');
+      return;
+    }
+    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    if (!sandboxMode && selectedMemberTickets < 1) {
+      setJankenError('뽑기권이 부족합니다');
+      return;
+    }
+    setJankenError('');
+    setJankenResult(null);
+
+    // 연습실: 서버 라운드 발급 없이 로컬 타이밍만으로 사이클을 돌림
+    if (sandboxMode) {
+      jankenRoundIdRef.current = 'sandbox';
+      jankenIntervalRef.current = 260 + Math.floor(Math.random() * 120);
+      jankenPhaseOffsetRef.current = Math.floor(Math.random() * jankenIntervalRef.current);
+      jankenCycleStartRef.current = Date.now();
+      setJankenPhase('cycling');
+      startJankenTicker();
+      return;
+    }
+
+    try {
+      const resp = await fetch('/api/gacha/janken', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'start', member: selectedMember }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        setJankenError(data.message || '짱켄맨 시작 실패');
+        return;
+      }
+      jankenRoundIdRef.current = data.roundId;
+      jankenIntervalRef.current = data.intervalMs;
+      jankenPhaseOffsetRef.current = data.phaseOffsetMs;
+      jankenCycleStartRef.current = Date.now();
+      setJankenPhase('cycling');
+      startJankenTicker();
+      onJankenPlayed?.({
+        won: false,
+        winRecord: null,
+        ticketsByMember: data.ticketsByMember || {},
+        message: '🎮 짱켄맨 시작! (뽑기권 1장 소모)',
+      });
+    } catch (e: any) {
+      setJankenError(e?.message || '네트워크 오류');
+    }
+  }, [jankenPhase, selectedMember, selectedMemberTickets, onJankenPlayed, startJankenTicker, sandboxMode]);
+
+  const handleJankenPick = useCallback(
+    async (hand: JankenHand) => {
+      if (jankenPhase !== 'cycling' || !jankenRoundIdRef.current) return;
+      stopJankenTicker();
+
+      // 연습실: 서버와 동일한 사이클 계산식으로 그 순간의 손모양을 로컬 판정
+      if (sandboxMode) {
+        const elapsed = Date.now() - jankenCycleStartRef.current + jankenPhaseOffsetRef.current;
+        const idx = Math.floor(elapsed / jankenIntervalRef.current) % JANKEN_CYCLE.length;
+        const serverHand = JANKEN_CYCLE[idx];
+
+        if (hand === serverHand) {
+          setJankenTieFlash(true);
+          setTimeout(() => setJankenTieFlash(false), 650);
+          jankenIntervalRef.current = 260 + Math.floor(Math.random() * 120);
+          jankenPhaseOffsetRef.current = Math.floor(Math.random() * jankenIntervalRef.current);
+          jankenCycleStartRef.current = Date.now();
+          startJankenTicker();
+          return;
+        }
+
+        const beats =
+          (hand === 'rock' && serverHand === 'scissors') ||
+          (hand === 'scissors' && serverHand === 'paper') ||
+          (hand === 'paper' && serverHand === 'rock');
+
+        jankenRoundIdRef.current = null;
+        setJankenPhase('result');
+        setJankenResult({
+          outcome: beats ? 'win' : 'lose',
+          serverHand,
+          message: beats
+            ? '🎉 승리! (연습실에서는 뽑기권이 지급되지 않습니다)'
+            : '😢 패배... 다음 기회에!',
+        });
+        return;
+      }
+
+      try {
+        const resp = await fetch('/api/gacha/janken', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'resolve', member: selectedMember, roundId: jankenRoundIdRef.current, clickedHand: hand }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          setJankenError(data.message || '짱켄맨 판정 실패');
+          setJankenPhase('idle');
+          jankenRoundIdRef.current = null;
+          return;
+        }
+
+        if (data.outcome === 'tie') {
+          setJankenTieFlash(true);
+          setTimeout(() => setJankenTieFlash(false), 650);
+          jankenIntervalRef.current = data.intervalMs;
+          jankenPhaseOffsetRef.current = data.phaseOffsetMs;
+          jankenCycleStartRef.current = Date.now();
+          startJankenTicker();
+          return;
+        }
+
+        jankenRoundIdRef.current = null;
+        setJankenPhase('result');
+        setJankenResult({
+          outcome: data.outcome,
+          serverHand: data.serverHand,
+          message: data.message,
+          ticketsAwarded: data.ticketsAwarded,
+        });
+
+        if (data.outcome === 'win') {
+          onJankenPlayed?.({
+            won: false,
+            winRecord: null,
+            ticketsByMember: data.ticketsByMember || {},
+            message: data.message,
+          });
+        }
+      } catch (e: any) {
+        setJankenError(e?.message || '네트워크 오류');
+        setJankenPhase('idle');
+        jankenRoundIdRef.current = null;
+      }
+    },
+    [jankenPhase, selectedMember, onJankenPlayed, stopJankenTicker, startJankenTicker, sandboxMode]
+  );
+
+  useEffect(() => {
+    return () => stopJankenTicker();
+  }, [stopJankenTicker]);
+
+  // 파친코 전용 상태 — 뽑기권 1장 = 쇠구슬 10개, 스타트 챠카 진입 시 서버가 릴/당첨 판정
+  const [showPachinko, setShowPachinko] = useState(false);
+  const [pachinkoBalls, setPachinkoBalls] = useState(0);
+  const [pachinkoReels, setPachinkoReels] = useState<string[]>(['-', '-', '-']);
+  const [pachinkoSpinning, setPachinkoSpinning] = useState(false);
+  const [pachinkoFever, setPachinkoFever] = useState(false);
+  const [pachinkoMsg, setPachinkoMsg] = useState('');
+  const [pachinkoError, setPachinkoError] = useState('');
+  const [pachinkoBuying, setPachinkoBuying] = useState(false);
+  const pachinkoSessionRef = useRef<string | null>(null);
+  const pachinkoReelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pachinkoFeverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handlePachinkoBuy = useCallback(async () => {
+    if (pachinkoBuying) return;
+    if (!selectedMember) {
+      setPachinkoError('유저를 먼저 선택하세요');
+      return;
+    }
+    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    if (!sandboxMode && selectedMemberTickets < 1) {
+      setPachinkoError('뽑기권이 부족합니다');
+      return;
+    }
+    setPachinkoError('');
+
+    // 연습실: 뽑기권 소모 없이 구슬만 무료 지급
+    if (sandboxMode) {
+      pachinkoSessionRef.current = 'sandbox';
+      setPachinkoBalls((prev) => prev + 10);
+      setPachinkoMsg('🪙 (연습실) 쇠구슬 10개 지급 · 뽑기권은 소모되지 않습니다');
+      return;
+    }
+
+    setPachinkoBuying(true);
+    try {
+      const resp = await fetch('/api/gacha/pachinko', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'buy', member: selectedMember }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        setPachinkoError(data.message || '구슬 구입 실패');
+        return;
+      }
+      pachinkoSessionRef.current = data.sessionId;
+      setPachinkoBalls((prev) => prev + (data.balls || 0));
+      setPachinkoMsg(`🪙 쇠구슬 ${data.balls}개 구입 완료! 핸들을 당겨 발사하세요`);
+      onPachinkoPlayed?.({
+        won: false,
+        winRecord: null,
+        ticketsByMember: data.ticketsByMember || {},
+        message: `🪙 파친코 쇠구슬 ${data.balls}개 구입 (뽑기권 1장)`,
+      });
+    } catch (e: any) {
+      setPachinkoError(e?.message || '네트워크 오류');
+    } finally {
+      setPachinkoBuying(false);
+    }
+  }, [pachinkoBuying, selectedMember, selectedMemberTickets, onPachinkoPlayed, sandboxMode]);
+
+  // 구슬이 스타트 챠카에 진입 → 릴 회전 후 서버 판정 결과 반영
+  const handlePachinkoChucker = useCallback(async () => {
+    const sessionId = pachinkoSessionRef.current;
+    if (!sessionId || pachinkoSpinning) return;
+
+    setPachinkoSpinning(true);
+    setPachinkoMsg('');
+    if (pachinkoReelTimerRef.current) clearInterval(pachinkoReelTimerRef.current);
+    pachinkoReelTimerRef.current = setInterval(() => {
+      setPachinkoReels([0, 1, 2].map(() => String(Math.floor(Math.random() * 9) + 1)));
+    }, 80);
+
+    try {
+      // 연습실: 서버 판정 없이 동일 확률(11%)만 로컬에서 재현
+      if (sandboxMode) {
+        await new Promise((r) => setTimeout(r, 700));
+        if (pachinkoReelTimerRef.current) {
+          clearInterval(pachinkoReelTimerRef.current);
+          pachinkoReelTimerRef.current = null;
+        }
+        const simWon = Math.random() < 0.11;
+        const digits = ['1', '2', '3', '5', '6', '7'];
+        let simReels: string[];
+        if (simWon) {
+          const d = digits[Math.floor(Math.random() * digits.length)];
+          simReels = [d, d, d];
+        } else {
+          const a = digits[Math.floor(Math.random() * digits.length)];
+          const b = digits[Math.floor(Math.random() * digits.length)];
+          let c = digits[Math.floor(Math.random() * digits.length)];
+          if (a === b && b === c) c = digits.find((x) => x !== a) || digits[0];
+          simReels = [a, b, c];
+        }
+        setPachinkoReels([simReels[0], '?', '?']);
+        await new Promise((r) => setTimeout(r, 260));
+        setPachinkoReels([simReels[0], simReels[1], '?']);
+        await new Promise((r) => setTimeout(r, 420));
+        setPachinkoReels(simReels);
+        setPachinkoSpinning(false);
+        if (simWon) {
+          setPachinkoFever(true);
+          setPachinkoBalls((prev) => prev + 15);
+          setPachinkoMsg('🎊 (연습실) 대당첨! 보너스 구슬 15개 · SOL 보상은 지급되지 않습니다');
+          if (pachinkoFeverTimerRef.current) clearTimeout(pachinkoFeverTimerRef.current);
+          pachinkoFeverTimerRef.current = setTimeout(() => setPachinkoFever(false), 6000);
+        } else {
+          setPachinkoMsg('아쉽습니다... 다음 구슬로!');
+        }
+        return;
+      }
+
+      const resp = await fetch('/api/gacha/pachinko', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'spin', member: selectedMember, sessionId }),
+      });
+      const data = await resp.json();
+
+      // 릴 정지 연출: 좌 → 중 → 우 순서로 하나씩 멈춤 (실기의 리치 연출)
+      await new Promise((r) => setTimeout(r, 700));
+      if (pachinkoReelTimerRef.current) {
+        clearInterval(pachinkoReelTimerRef.current);
+        pachinkoReelTimerRef.current = null;
+      }
+
+      if (!resp.ok || !data.success) {
+        setPachinkoError(data.message || '릴 판정 실패');
+        setPachinkoSpinning(false);
+        return;
+      }
+
+      const finalReels: string[] = data.reels || ['-', '-', '-'];
+      setPachinkoReels([finalReels[0], '?', '?']);
+      await new Promise((r) => setTimeout(r, 260));
+      setPachinkoReels([finalReels[0], finalReels[1], '?']);
+      await new Promise((r) => setTimeout(r, 420));
+      setPachinkoReels(finalReels);
+      setPachinkoSpinning(false);
+
+      if (data.won) {
+        setPachinkoFever(true);
+        setPachinkoBalls((prev) => prev + (data.bonusBalls || 0));
+        setPachinkoMsg(data.message || '🎊 대당첨!');
+        if (soundEnabledRef.current) {
+          const pick = Math.random() < 0.5 ? finishAudioRef.current : finish2AudioRef.current;
+          try {
+            if (pick) {
+              pick.currentTime = 0;
+              pick.play().catch(() => {});
+            }
+          } catch {}
+        }
+        if (pachinkoFeverTimerRef.current) clearTimeout(pachinkoFeverTimerRef.current);
+        pachinkoFeverTimerRef.current = setTimeout(() => setPachinkoFever(false), 6000);
+
+        onPachinkoPlayed?.({
+          won: true,
+          winRecord: data.winRecord || null,
+          ticketsByMember: {},
+          message: data.message || '🎊 파친코 대당첨!',
+        });
+      } else {
+        setPachinkoMsg(data.message || '아쉽습니다...');
+      }
+    } catch (e: any) {
+      if (pachinkoReelTimerRef.current) {
+        clearInterval(pachinkoReelTimerRef.current);
+        pachinkoReelTimerRef.current = null;
+      }
+      setPachinkoError(e?.message || '네트워크 오류');
+      setPachinkoSpinning(false);
+    }
+  }, [pachinkoSpinning, selectedMember, onPachinkoPlayed, sandboxMode]);
+
+  const handlePachinkoBallLaunched = useCallback(() => {
+    setPachinkoBalls((prev) => Math.max(0, prev - 1));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pachinkoReelTimerRef.current) clearInterval(pachinkoReelTimerRef.current);
+      if (pachinkoFeverTimerRef.current) clearTimeout(pachinkoFeverTimerRef.current);
+    };
+  }, []);
+
   const [isMachinePickerOpen, setIsMachinePickerOpen] = useState(false);
   const [pickerCategory, setPickerCategory] = useState<'all' | GachaMachineCategory>('all');
   const [activeCategory, setActiveCategory] = useState<GachaMachineCategory | 'all'>(() => getMachineCategory(machineIndex));
@@ -3648,14 +4217,30 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       <div className="px-4 py-2.5 bg-slate-900/95 border-b border-slate-800 space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black shrink-0">
-              <Sparkles className="w-3 h-3" />
-              {machineIndex + 1}/{machineCount}번 판
-            </span>
-            <span className="text-xs font-black text-amber-300 shrink-0 hidden sm:inline">
-              {machineLabel}
-            </span>
-            <span className="text-xs font-bold text-slate-200 truncate">{phaseBannerText}</span>
+            {showSlotMachine ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 border border-red-400/50 text-amber-300 text-[11px] font-black shrink-0">
+                🎰 777 슬롯머신
+              </span>
+            ) : showJanken ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/50 text-yellow-200 text-[11px] font-black shrink-0">
+                ✊ 짱켄맨
+              </span>
+            ) : showPachinko ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-100 text-[11px] font-black shrink-0">
+                🪙 파친코 {pachinkoBalls > 0 && <span className="text-amber-300">· 구슬 {pachinkoBalls}개</span>}
+              </span>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black shrink-0">
+                  <Sparkles className="w-3 h-3" />
+                  {machineIndex + 1}/{machineCount}번 판
+                </span>
+                <span className="text-xs font-black text-amber-300 shrink-0 hidden sm:inline">
+                  {machineLabel}
+                </span>
+                <span className="text-xs font-bold text-slate-200 truncate">{phaseBannerText}</span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -3693,6 +4278,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           const pusherCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'pusher').length;
           const capsuleCount = machineSummaries.filter((m) => getMachineCategory(m.index) === 'capsule').length;
           const handleSelectCategory = (cat: GachaMachineCategory | 'all') => {
+            setShowSlotMachine(false);
+            setShowJanken(false);
+            setShowPachinko(false);
             setActiveCategory(cat);
             if (cat !== 'all' && getMachineCategory(machineIndex) !== cat) {
               const catList = machineSummaries.filter((m) => getMachineCategory(m.index) === cat);
@@ -3715,7 +4303,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   { key: 'capsule' as const, label: '캡슐', icon: '🎲', count: capsuleCount, activeCls: 'bg-rose-500/25 border-rose-400 text-rose-100 shadow-sm shadow-rose-500/20' },
                 ] as const
               ).map((tab) => {
-                const isCatActive = activeCategory === tab.key;
+                const isCatActive = !showSlotMachine && !showJanken && !showPachinko && activeCategory === tab.key;
                 return (
                   <button
                     key={tab.key}
@@ -3734,6 +4322,63 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   </button>
                 );
               })}
+              {/* 777 슬롯머신 (캡슐 탭 우측 · 뽑기판 머신 목록과 무관한 별도 미니게임, 현재 4600 프로토타입) */}
+              <button
+                type="button"
+                disabled={isCraneLockedToFront}
+                onClick={() => {
+                  setShowJanken(false);
+                  setShowPachinko(false);
+                  setShowSlotMachine((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  showSlotMachine
+                    ? 'bg-red-600/30 border-red-400 text-amber-200 shadow-sm shadow-red-600/30'
+                    : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
+                }`}
+                title="777 슬롯머신 (레버 1회 = 뽑기권 1장)"
+              >
+                <span>🎰</span>
+                <span>777</span>
+              </button>
+              {/* 짱켄맨 (777 탭 우측 · 반응속도 가위바위보 미니게임, 현재 4600 프로토타입) */}
+              <button
+                type="button"
+                disabled={isCraneLockedToFront}
+                onClick={() => {
+                  setShowSlotMachine(false);
+                  setShowPachinko(false);
+                  setShowJanken((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  showJanken
+                    ? 'bg-blue-600/30 border-blue-400 text-yellow-200 shadow-sm shadow-blue-600/30'
+                    : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
+                }`}
+                title="짱켄맨 (가위바위보 반응속도 게임, 1회 = 뽑기권 1장)"
+              >
+                <span>✊</span>
+                <span>짱켄맨</span>
+              </button>
+              {/* 파친코 (짱켄맨 탭 우측 · 쇠구슬 물리 + 디지털 릴 미니게임, 현재 4600 프로토타입) */}
+              <button
+                type="button"
+                disabled={isCraneLockedToFront}
+                onClick={() => {
+                  setShowSlotMachine(false);
+                  setShowJanken(false);
+                  setShowPachinko((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl border text-[11px] font-black transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  showPachinko
+                    ? 'bg-emerald-600/30 border-emerald-400 text-emerald-100 shadow-sm shadow-emerald-600/30'
+                    : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
+                }`}
+                title="파친코 (뽑기권 1장 = 쇠구슬 10개)"
+              >
+                <span>🪙</span>
+                <span>파친코</span>
+              </button>
             </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full min-w-0">
@@ -3906,8 +4551,212 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         )}
       </div>
 
-      <div className={`relative w-full bg-[#040c14] select-none ${isFocusedMode ? 'flex-1 min-h-[360px]' : isCapsuleSlot(machineIndex) ? 'h-[430px] sm:h-[480px]' : 'h-[300px] sm:h-[450px]'}`}>
-      {isCapsuleSlot(machineIndex) ? (
+      <div className={`relative w-full bg-[#040c14] select-none overflow-hidden ${isFocusedMode ? 'flex-1 min-h-[360px]' : showSlotMachine ? 'h-[440px] sm:h-[500px]' : showJanken ? 'h-[420px] sm:h-[460px]' : showPachinko ? 'h-[470px] sm:h-[500px]' : isCapsuleSlot(machineIndex) ? 'h-[430px] sm:h-[480px]' : 'h-[300px] sm:h-[450px]'}`}>
+      {showPachinko ? (
+        <div className="relative w-full h-full flex items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-[#0a1410] via-[#071008] to-[#030806] overflow-hidden">
+          <style>{`
+            @keyframes pachinko-reel {
+              0%, 100% { filter: blur(0px); transform: translateY(0); }
+              50% { filter: blur(1.6px); transform: translateY(-1.5px); }
+            }
+            @keyframes pachinko-fever {
+              0%, 100% { transform: scale(1) rotate(-1deg); }
+              50% { transform: scale(1.07) rotate(1deg); }
+            }
+          `}</style>
+          <PachinkoBoard
+            ballsRemaining={pachinkoBalls}
+            isFever={pachinkoFever}
+            reels={pachinkoReels}
+            isSpinning={pachinkoSpinning}
+            onChuckerEnter={handlePachinkoChucker}
+            onBallLaunched={handlePachinkoBallLaunched}
+            soundEnabled={soundEnabled}
+          />
+        </div>
+      ) : showJanken ? (
+        <div className="relative w-full h-full flex flex-col items-center justify-center gap-4 p-4 sm:p-6 bg-gradient-to-b from-[#05101f] via-[#0a1830] to-[#040c14] overflow-hidden">
+          <style>{`
+            @keyframes janken-pulse {
+              0%, 100% { transform: scale(1); }
+              50% { transform: scale(1.06); }
+            }
+            @keyframes janken-tie-flash {
+              0% { opacity: 0; transform: scale(0.85); }
+              30% { opacity: 1; transform: scale(1.05); }
+              100% { opacity: 0; transform: scale(1); }
+            }
+          `}</style>
+
+          <div className="text-xl sm:text-2xl font-black text-yellow-300 tracking-widest drop-shadow-[0_0_10px_rgba(96,165,250,0.5)]">
+            ✊✌️🖐️ 짱켄맨
+          </div>
+
+          {/* 중앙 손모양 디스플레이 */}
+          <div
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-b from-blue-900/60 to-slate-950 border-4 border-blue-400/70 shadow-[0_0_25px_rgba(59,130,246,0.35)] flex items-center justify-center text-5xl sm:text-6xl"
+            style={jankenPhase === 'cycling' ? { animation: 'janken-pulse 0.3s ease-in-out infinite' } : undefined}
+          >
+            {jankenPhase === 'cycling'
+              ? JANKEN_HAND_EMOJI[JANKEN_CYCLE[jankenHandIndex]]
+              : jankenPhase === 'result' && jankenResult
+              ? JANKEN_HAND_EMOJI[jankenResult.serverHand]
+              : '❓'}
+          </div>
+
+          {jankenPhase === 'idle' && (
+            <p className="text-[11px] sm:text-xs text-slate-400 text-center max-w-[260px]">
+              화면에 빠르게 번갈아 나오는 가위·바위·보를 보고, 그 순간을 이길 수 있는 손을 눌러보세요!
+            </p>
+          )}
+
+          {jankenPhase === 'cycling' && (
+            <div className="flex items-center gap-2 sm:gap-3">
+              {(['scissors', 'rock', 'paper'] as JankenHand[]).map((hand) => (
+                <button
+                  key={hand}
+                  type="button"
+                  onClick={() => handleJankenPick(hand)}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-blue-500/25 to-blue-700/25 hover:from-blue-500/40 hover:to-blue-700/40 border-2 border-blue-400/60 text-3xl sm:text-4xl flex items-center justify-center transition-all active:scale-90 cursor-pointer shadow-lg shadow-blue-900/40"
+                  title={JANKEN_HAND_LABEL[hand]}
+                >
+                  {JANKEN_HAND_EMOJI[hand]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {jankenTieFlash && (
+            <div
+              className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+              style={{ animation: 'janken-tie-flash 0.65s ease-out' }}
+            >
+              <div className="px-5 py-2 rounded-full bg-yellow-400 text-slate-950 font-black text-lg shadow-lg">
+                비겼다! 다시!
+              </div>
+            </div>
+          )}
+
+          {jankenPhase === 'result' && jankenResult && (
+            <div
+              className={`px-4 py-2 rounded-full font-black text-xs sm:text-sm animate-fade-in ${
+                jankenResult.outcome === 'win'
+                  ? 'bg-gradient-to-r from-yellow-300 to-amber-400 text-slate-950 shadow-lg shadow-amber-500/40 animate-bounce'
+                  : 'bg-slate-900/80 text-slate-300 border border-slate-700'
+              }`}
+            >
+              {jankenResult.message}
+            </div>
+          )}
+
+          {jankenError && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs font-bold">
+              {jankenError}
+            </div>
+          )}
+        </div>
+      ) : showSlotMachine ? (
+        <div className="relative w-full h-full flex items-center justify-center p-3 sm:p-6 bg-gradient-to-b from-[#1a0505] via-[#2a0808] to-[#0a0505] overflow-hidden">
+          <style>{`
+            @keyframes slot-reel-blur {
+              0%, 100% { filter: blur(0px); }
+              50% { filter: blur(2px); }
+            }
+            @keyframes marquee-bulb {
+              0%, 100% { opacity: 0.35; }
+              50% { opacity: 1; }
+            }
+            @keyframes lever-glow {
+              0%, 100% { box-shadow: 0 0 8px rgba(239,68,68,0.6), 0 0 2px rgba(255,255,255,0.4) inset; }
+              50% { box-shadow: 0 0 18px rgba(239,68,68,0.95), 0 0 2px rgba(255,255,255,0.4) inset; }
+            }
+          `}</style>
+
+          {/* 카지노 캐비닛 본체 */}
+          <div className="relative w-full max-w-[420px] h-full max-h-[460px] rounded-[28px] bg-gradient-to-b from-[#7a1010] via-[#5a0c0c] to-[#2a0505] border-[6px] border-double border-amber-500/80 shadow-[0_0_40px_rgba(0,0,0,0.6),0_0_25px_rgba(245,158,11,0.25)_inset] flex flex-col items-center px-3 sm:px-4 py-3 sm:py-4 gap-2 sm:gap-3">
+
+            {/* 상단 마퀴 간판 */}
+            <div className="relative w-full flex items-center justify-center">
+              <div className="flex items-center gap-1 absolute left-0 top-1/2 -translate-y-1/2">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={`l-${i}`}
+                    className="w-1.5 h-1.5 rounded-full bg-amber-300"
+                    style={{ animation: `marquee-bulb 1.1s ease-in-out ${i * 0.15}s infinite` }}
+                  />
+                ))}
+              </div>
+              <div className="px-3 py-1 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-amber-200 text-red-900 font-black text-sm sm:text-base tracking-widest shadow-[0_0_14px_rgba(245,158,11,0.6)]">
+                🎰 LUCKY 777 🎰
+              </div>
+              <div className="flex items-center gap-1 absolute right-0 top-1/2 -translate-y-1/2">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={`r-${i}`}
+                    className="w-1.5 h-1.5 rounded-full bg-amber-300"
+                    style={{ animation: `marquee-bulb 1.1s ease-in-out ${i * 0.15 + 0.3}s infinite` }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* 릴 창 + 레버 */}
+            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-h-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 p-2 sm:p-2.5 rounded-2xl bg-[#0a0a0f] border-2 border-amber-600/70 shadow-[0_4px_16px_rgba(0,0,0,0.7)_inset]">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-16 h-20 sm:w-20 sm:h-24 rounded-md bg-gradient-to-b from-slate-100 via-slate-200 to-slate-400 border-2 border-slate-500 shadow-[0_2px_4px_rgba(0,0,0,0.4)_inset] flex items-center justify-center overflow-hidden"
+                  >
+                    <span
+                      className="text-3xl sm:text-4xl"
+                      style={slotSpinning ? { animation: 'slot-reel-blur 0.1s linear infinite' } : undefined}
+                    >
+                      {SLOT_SYMBOL_LABEL[slotReels[i]] || '🍒'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* 장식용 레버 (클릭해도 당겨짐) */}
+              <button
+                type="button"
+                onClick={handleSlotPull}
+                disabled={slotSpinning || !selectedMember || (!sandboxMode && selectedMemberTickets < 1)}
+                className="flex flex-col items-center gap-1 shrink-0 cursor-pointer disabled:cursor-not-allowed group"
+                title="레버를 당겨 슬롯을 돌립니다"
+              >
+                <span
+                  className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-rose-300 via-red-500 to-red-800 border border-red-200/70 transition-transform group-active:translate-y-2"
+                  style={!slotSpinning ? { animation: 'lever-glow 1.4s ease-in-out infinite' } : undefined}
+                />
+                <span className="w-1.5 sm:w-2 h-14 sm:h-16 rounded-full bg-gradient-to-b from-slate-300 via-slate-500 to-slate-700 shadow-inner" />
+                <span className="w-6 sm:w-7 h-2.5 rounded-full bg-gradient-to-b from-slate-400 to-slate-600 -mt-1" />
+              </button>
+            </div>
+
+            {/* 결과/에러 배너 */}
+            <div className="min-h-[28px] flex items-center justify-center">
+              {slotResult && !slotSpinning && (
+                <div
+                  className={`px-4 py-1.5 rounded-full font-black text-xs sm:text-sm animate-fade-in ${
+                    slotResult.won
+                      ? 'bg-gradient-to-r from-amber-300 to-amber-500 text-red-900 shadow-lg shadow-amber-500/40 animate-bounce'
+                      : 'bg-slate-900/80 text-slate-300 border border-slate-700'
+                  }`}
+                >
+                  {slotResult.won ? `🎉 잭팟! +${slotResult.rewardAmount} SOL` : '꽝... 다음 기회에!'}
+                </div>
+              )}
+              {slotError && (
+                <div className="px-3 py-1.5 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs font-bold">
+                  {slotError}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : isCapsuleSlot(machineIndex) ? (
         <div className="relative w-full h-full flex items-center justify-center p-3 sm:p-6">
           <style>{`
             @keyframes capsule-churn {
@@ -4263,7 +5112,98 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       </div>
 
       <div className="p-4 bg-gradient-to-b from-slate-900 to-slate-950 border-t border-slate-800">
-        {isCapsuleSlot(machineIndex) ? (
+        {showPachinko ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
+                  <Ticket className="w-3.5 h-3.5 text-amber-300" /> 뽑기권 {selectedMemberTickets}장
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-black text-emerald-200 shrink-0">
+                  🪙 쇠구슬 {pachinkoBalls}개
+                </div>
+                <span className="text-[11px] text-slate-400">뽑기권 1장 = 구슬 10개</span>
+              </div>
+              <button
+                type="button"
+                disabled={pachinkoBuying || !selectedMember || (!sandboxMode && selectedMemberTickets < 1)}
+                onClick={handlePachinkoBuy}
+                className="flex-1 sm:flex-none px-6 sm:px-8 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-emerald-400 text-slate-950 font-black text-sm shadow-lg transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              >
+                {pachinkoBuying
+                  ? '🪙 구입 중...'
+                  : !selectedMember
+                  ? '유저를 먼저 선택하세요'
+                  : !sandboxMode && selectedMemberTickets < 1
+                  ? '뽑기권 부족'
+                  : sandboxMode
+                  ? '🪙 쇠구슬 10개 받기 (연습)'
+                  : '🪙 쇠구슬 10개 구입'}
+              </button>
+            </div>
+            {(pachinkoMsg || pachinkoError) && (
+              <div className="w-full text-center">
+                {pachinkoError ? (
+                  <span className="text-[11px] text-rose-300 font-bold">{pachinkoError}</span>
+                ) : (
+                  <span className="text-[11px] text-emerald-300 font-bold">{pachinkoMsg}</span>
+                )}
+              </div>
+            )}
+          </div>
+        ) : showJanken ? (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
+                <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
+              </div>
+              <span className="text-[11px] text-slate-400">1회 = 뽑기권 1장 · 승리 시 뽑기권 1~5장 획득</span>
+            </div>
+            {jankenPhase === 'cycling' ? (
+              <div className="px-4 py-2 rounded-xl bg-blue-500/15 border border-blue-400/40 text-blue-200 text-xs font-black">
+                🕹️ 타이밍을 맞춰 손을 누르세요!
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={!selectedMember || (!sandboxMode && selectedMemberTickets < 1)}
+                onClick={handleJankenStart}
+                className="flex-1 sm:flex-none px-6 sm:px-8 py-3 rounded-2xl bg-gradient-to-r from-blue-500 via-sky-400 to-blue-500 hover:from-blue-400 hover:to-blue-400 text-slate-950 font-black text-sm shadow-lg transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              >
+                {!selectedMember
+                  ? '유저를 먼저 선택하세요'
+                  : !sandboxMode && selectedMemberTickets < 1
+                  ? '뽑기권 부족'
+                  : jankenPhase === 'result'
+                  ? '✊ 다시 시작'
+                  : '✊ 짱켄맨 시작'}
+              </button>
+            )}
+          </div>
+        ) : showSlotMachine ? (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
+                <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
+              </div>
+              <span className="text-[11px] text-slate-400">레버 1회 = 뽑기권 1장</span>
+            </div>
+            <button
+              type="button"
+              disabled={slotSpinning || !selectedMember || (!sandboxMode && selectedMemberTickets < 1)}
+              onClick={handleSlotPull}
+              className="flex-1 sm:flex-none px-6 sm:px-8 py-3 rounded-2xl bg-gradient-to-r from-red-500 via-amber-400 to-red-500 hover:from-red-400 hover:to-red-400 text-slate-950 font-black text-sm shadow-lg transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+            >
+              {slotSpinning
+                ? '🌀 돌아가는 중...'
+                : !selectedMember
+                ? '유저를 먼저 선택하세요'
+                : !sandboxMode && selectedMemberTickets < 1
+                ? '뽑기권 부족'
+                : '🕹️ 레버 당기기'}
+            </button>
+          </div>
+        ) : isCapsuleSlot(machineIndex) ? (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2 w-full sm:w-auto justify-center">
               <button

@@ -2008,6 +2008,25 @@ export default function App() {
             if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
             fetchState();
           }}
+          onSlotPlayed={({ won, winRecord, ticketsByMember, message }) => {
+            if (ticketsByMember) setTicketsByMember(ticketsByMember);
+            setStatusMessage(message);
+            if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
+            fetchState();
+          }}
+          onJankenPlayed={({ ticketsByMember, message }) => {
+            if (ticketsByMember) setTicketsByMember(ticketsByMember);
+            setStatusMessage(message);
+            fetchState();
+          }}
+          onPachinkoPlayed={({ won, winRecord, ticketsByMember, message }) => {
+            if (ticketsByMember && Object.keys(ticketsByMember).length > 0) {
+              setTicketsByMember(ticketsByMember);
+            }
+            setStatusMessage(message);
+            if (won && winRecord) { setActiveWinModal(winRecord); setActiveWinRefundedTickets(0); }
+            fetchState();
+          }}
         />
           </>
         )}
