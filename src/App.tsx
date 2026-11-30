@@ -374,7 +374,7 @@ export default function App() {
     pullDistanceRef.current = pullDistance;
   }, [pullDistance]);
 
-  // 새로고침 실행 핸들러 (최신 뽑기 상태 패치 및 완료 피드백)
+  // 새로고침 실행 핸들러 (최신 가챠 상태 패치 및 완료 피드백)
   const triggerPullRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
     setPullState('refreshing');
@@ -871,7 +871,7 @@ export default function App() {
   const handleOpenStartModal = () => {
     if (isStarting || isFinishing || activeTurnId || lockedByOther || isMachineSuspended || isResetLockdown) return;
     if (selectedBalance.tickets < 1) {
-      setStatusMessage(`${selectedMember}님의 보유 뽑기권이 부족합니다.`);
+      setStatusMessage(`${selectedMember}님의 보유 가챠권이 부족합니다.`);
       return;
     }
     if (!hasConfirmedNickOnDevice()) {
@@ -889,7 +889,7 @@ export default function App() {
       return;
     }
     if (requestedPlayCount > maxTickets) {
-      setStartModalError(`보유 뽑기권(${maxTickets}장)을 초과하여 입력할 수 없습니다.`);
+      setStartModalError(`보유 가챠권(${maxTickets}장)을 초과하여 입력할 수 없습니다.`);
       return;
     }
 
@@ -914,8 +914,8 @@ export default function App() {
       });
       const data = await resp.json();
       if (!resp.ok || !data.success) {
-        setStartModalError(data.message || '뽑기를 시작할 수 없습니다.');
-        setStatusMessage(data.message || '뽑기를 시작할 수 없습니다.');
+        setStartModalError(data.message || '가챠를 시작할 수 없습니다.');
+        setStatusMessage(data.message || '가챠를 시작할 수 없습니다.');
         await fetchState();
         return;
       }
@@ -937,10 +937,10 @@ export default function App() {
           `🔥 ${selectedMember}님 연속 ${requestedPlayCount}가챠 시작! (+${bonus}회 무료 보너스 → 총 ${total}회 연속 플레이)`
         );
       } else if (total > 1) {
-        setStatusMessage(`🕹️ ${selectedMember}님 ${total}회 연속 뽑기를 시작합니다!`);
+        setStatusMessage(`🕹️ ${selectedMember}님 ${total}회 연속 가챠를 시작합니다!`);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '뽑기 시작 오류';
+      const msg = err instanceof Error ? err.message : '가챠 시작 오류';
       setStartModalError(msg);
       setStatusMessage(msg);
     } finally {
@@ -982,7 +982,7 @@ export default function App() {
             setActiveWinRefundedTickets(Number(data.refundedTickets) || 0);
             const refundText =
               data.refundedTickets > 0
-                ? ` (조기 당첨으로 미사용 뽑기권 ${data.refundedTickets}장 자동 반환)`
+                ? ` (조기 당첨으로 미사용 가챠권 ${data.refundedTickets}장 자동 반환)`
                 : '';
             setStatusMessage(
               `🎉 축하합니다! ${selectedMember}님이 ${data.wonRecords.map((w: GachaWinRecord) => w.boxLabel).join(', ')}을 뽑았습니다!${refundText}`
@@ -1001,7 +1001,7 @@ export default function App() {
             });
             if (!hasWon) {
               setStatusMessage(
-                `🔥 연속 뽑기 ${data.nextShotIndex}/${total}회차 진행 중!${
+                `🔥 연속 가챠 ${data.nextShotIndex}/${total}회차 진행 중!${
                   bonus > 0 && data.nextShotIndex > total - bonus ? ' (🎁 보너스 무료 회차!)' : ''
                 }`
               );
@@ -1040,10 +1040,10 @@ export default function App() {
     const fullCount = getMachineFullItemCount(selectedMachineIndex);
     const label = getMachineLabel(selectedMachineIndex);
     if (curCount >= fullCount) {
-      setStatusMessage(`[${selectedMachineIndex + 1}번 뽑기판] ${label}은(는) 이미 상품이 채워져 있습니다.`);
+      setStatusMessage(`[${selectedMachineIndex + 1}번 가챠판] ${label}은(는) 이미 상품이 채워져 있습니다.`);
       return;
     }
-    if (!confirm(`[${selectedMachineIndex + 1}번 뽑기판] ${label}을(를) 새로 리필하시겠습니까?`)) return;
+    if (!confirm(`[${selectedMachineIndex + 1}번 가챠판] ${label}을(를) 새로 리필하시겠습니까?`)) return;
     try {
       setIsRefilling(true);
       const { adminId, adminPw } = getAdminCreds();
@@ -1064,7 +1064,7 @@ export default function App() {
       if (data.success) {
         if (Array.isArray(data.machines)) setMachines(data.machines);
         else if (data.machine) updateMachineAt(selectedMachineIndex, data.machine);
-        setStatusMessage(data.message || '📦 현재 뽑기판이 새로 리필되었습니다!');
+        setStatusMessage(data.message || '📦 현재 가챠판이 새로 리필되었습니다!');
       } else {
         setStatusMessage(data.message || '리필 실패');
       }
@@ -1076,12 +1076,12 @@ export default function App() {
   const handleAdminReset = async () => {
     const currentCount = machine?.items?.length || 0;
     if (currentCount === 0) {
-      setStatusMessage('현재 뽑기판에 남은 상품이 없습니다. [뽑기판 리필] 버튼을 눌러주세요.');
+      setStatusMessage('현재 가챠판에 남은 상품이 없습니다. [가챠판 리필] 버튼을 눌러주세요.');
       return;
     }
     if (
       !confirm(
-        `[${selectedMachineIndex + 1}번 뽑기판] ${getMachineLabel(selectedMachineIndex)}을(를) 중앙 정위치로 재정렬하시겠습니까?`
+        `[${selectedMachineIndex + 1}번 가챠판] ${getMachineLabel(selectedMachineIndex)}을(를) 중앙 정위치로 재정렬하시겠습니까?`
       )
     )
       return;
@@ -1106,7 +1106,7 @@ export default function App() {
         if (Array.isArray(data.machines)) setMachines(data.machines);
         else if (data.machine) updateMachineAt(selectedMachineIndex, data.machine);
         setActiveTurnId(null);
-        setStatusMessage(data.message || '🔄 현재 뽑기판 상품을 중앙 정위치로 재정렬했습니다.');
+        setStatusMessage(data.message || '🔄 현재 가챠판 상품을 중앙 정위치로 재정렬했습니다.');
       } else {
         setStatusMessage(data.message || '재정렬 실패');
       }
@@ -1125,15 +1125,15 @@ export default function App() {
 
     if (availableMealWins < 1) {
       setStatusMessage(
-        `${selectedMember}님의 신청 가능 리워드 WIN은 ${availableMealWins}WIN으로 뽑기권 교환이 불가능합니다. (1WIN 이상 필요)`
+        `${selectedMember}님의 신청 가능 리워드 WIN은 ${availableMealWins}WIN으로 가챠권 교환이 불가능합니다. (1WIN 이상 필요)`
       );
       return;
     }
 
     const ok = confirm(
-      `[${selectedMember}] 식사배틀 신청 가능 리워드 승점 1WIN을 소모하여 뽑기권 5장으로 교환하시겠습니까?\n\n` +
+      `[${selectedMember}] 식사배틀 신청 가능 리워드 승점 1WIN을 소모하여 가챠권 5장으로 교환하시겠습니까?\n\n` +
         `• 식사배틀 총 승수(${actualWins}WIN) 표시는 그대로 유지됩니다.\n` +
-        `• 신청 가능 리워드 WIN이 ${availableMealWins}WIN → ${availAfter}WIN으로 1 차감됩니다. (뽑기권과 승수 교환 ${exchangedWins + 1}회 차감)`
+        `• 신청 가능 리워드 WIN이 ${availableMealWins}WIN → ${availAfter}WIN으로 1 차감됩니다. (가챠권과 승수 교환 ${exchangedWins + 1}회 차감)`
     );
     if (!ok) return;
 
@@ -1167,7 +1167,7 @@ export default function App() {
     if (isExchangingSol || activeTurnId || isMachineSuspended) return;
     if (maxSolExchangeTickets < 1) {
       setStatusMessage(
-        `${selectedMember}님의 신청 가능 뽑기 리워드(${myAvailableGachaSol} SOL)가 부족합니다. (0.001 SOL당 뽑기권 1장)`
+        `${selectedMember}님의 신청 가능 가챠 리워드(${myAvailableGachaSol} SOL)가 부족합니다. (0.001 SOL당 가챠권 1장)`
       );
       return;
     }
@@ -1202,10 +1202,10 @@ export default function App() {
         setStatusMessage(data.message);
         await fetchState();
       } else {
-        setSolExchangeError(data.message || '뽑기 리워드 교환 실패');
+        setSolExchangeError(data.message || '가챠 리워드 교환 실패');
       }
     } catch {
-      setSolExchangeError('뽑기 리워드 교환 중 오류가 발생했습니다.');
+      setSolExchangeError('가챠 리워드 교환 중 오류가 발생했습니다.');
     } finally {
       setIsExchangingSol(false);
     }
@@ -1244,7 +1244,7 @@ export default function App() {
       const target = e.target as HTMLElement | null;
       const inTextarea = Boolean(target && target.tagName === 'TEXTAREA');
 
-      // 1) 연속 다중 뽑기 경고 확인창 (최상단)
+      // 1) 연속 다중 가챠 경고 확인창 (최상단)
       if (pendingMultiPlayCount !== null) {
         e.preventDefault();
         if (e.key === 'Escape') {
@@ -1263,7 +1263,7 @@ export default function App() {
         return;
       }
 
-      // 3) 뽑기 시작 횟수 선택 모달
+      // 3) 가챠 시작 횟수 선택 모달
       if (isStartModalOpen && !isMachineSuspended) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -1279,7 +1279,7 @@ export default function App() {
         return;
       }
 
-      // 4) SOL -> 뽑기권 교환 모달
+      // 4) SOL -> 가챠권 교환 모달
       if (isSolExchangeModalOpen && !isMachineSuspended) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -1372,7 +1372,7 @@ export default function App() {
             ) : pullState === 'refreshing' ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-400" />
-                <span>최신 뽑기 데이터 갱신 중...</span>
+                <span>최신 가챠 데이터 갱신 중...</span>
               </>
             ) : pullState === 'ready' ? (
               <>
@@ -1408,7 +1408,7 @@ export default function App() {
             <div>
               <h1 className="text-sm sm:text-lg font-black text-white flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span>UFO 브릿지 뽑기 (Rapier3D · SOL 리워드)</span>
+                <span>UFO 브릿지 가챠 (Rapier3D · SOL 리워드)</span>
               </h1>
               <p className="text-[10px] sm:text-xs text-slate-400">
                 12인 공유 릴레이 크레인 · Rapier3D Rust WASM 120Hz 실제 물리 · 통과 시{' '}
@@ -1422,7 +1422,7 @@ export default function App() {
               type="button"
               onClick={() => setIsLeaderboardOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-400/50 text-amber-300 hover:text-amber-200 text-xs font-black transition-all shadow-sm cursor-pointer"
-              title="UFO 뽑기 명예의 전당 및 리워드(SOL) 신청"
+              title="UFO 가챠 명예의 전당 및 리워드(SOL) 신청"
             >
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               <span>명예의 전당</span>
@@ -1432,7 +1432,7 @@ export default function App() {
               type="button"
               onClick={() => setIsUfoNoticeOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-300 hover:text-cyan-200 text-xs font-black transition-all shadow-sm cursor-pointer"
-              title="UFO 뽑기 공지사항 보기"
+              title="UFO 가챠 공지사항 보기"
             >
               <Megaphone className="w-3.5 h-3.5 text-cyan-400" />
               <span>UFO 공지</span>
@@ -1442,10 +1442,10 @@ export default function App() {
               type="button"
               onClick={() => setIsPrizeInfoOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/50 text-violet-300 hover:text-violet-200 text-xs font-black transition-all shadow-sm cursor-pointer"
-              title="현재 뽑기판 상자 및 3D 인형 전체 스펙 보기"
+              title="현재 가챠판 상자 및 3D 인형 전체 스펙 보기"
             >
               <Info className="w-3.5 h-3.5 text-violet-400" />
-              <span>뽑기정보</span>
+              <span>가챠정보</span>
             </button>
 
             <button
@@ -1511,7 +1511,7 @@ export default function App() {
         {!stateLoaded ? (
           <section className="p-10 rounded-3xl bg-slate-900/90 border border-slate-800 text-center space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-amber-400 mx-auto" />
-            <p className="text-sm font-bold text-slate-300">뽑기판 운영 상태를 확인하고 있습니다...</p>
+            <p className="text-sm font-bold text-slate-300">가챠판 운영 상태를 확인하고 있습니다...</p>
           </section>
         ) : isMachineSuspended ? (
           /* 전 기기 운영 중단 시 3D 머신·교환·시작 UI 자체를 DOM에서 완전히 언마운트하여 F12 우회 원천 차단 */
@@ -1524,12 +1524,12 @@ export default function App() {
                 전 기기 운영 중단 · 점검중
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-white">
-                현재 전체 뽑기판 점검중입니다
+                현재 전체 가챠판 점검중입니다
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed break-keep">
-                관리자에 의해 모든 뽑기 기기 운영이 일시 중단되었습니다.
+                관리자에 의해 모든 가챠 기기 운영이 일시 중단되었습니다.
                 <br />
-                점검 중에는 게임 실행·뽑기권 교환이 서버와 화면 모두에서 완전히 차단되며,
+                점검 중에는 게임 실행·가챠권 교환이 서버와 화면 모두에서 완전히 차단되며,
                 운영이 재개되면 별도 새로고침 없이 자동으로 복구됩니다.
               </p>
             </div>
@@ -1556,9 +1556,9 @@ export default function App() {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Ticket className="w-4 h-4 text-amber-400" />
-              <span className="text-xs sm:text-sm font-black text-white">플레이어 선택 & 보유 뽑기권</span>
+              <span className="text-xs sm:text-sm font-black text-white">플레이어 선택 & 보유 가챠권</span>
               <span className="text-[11px] text-slate-400 hidden sm:inline">
-                (식사 사진 등록 시 승패 무관하게 뽑기권 5회 자동 적립)
+                (식사 사진 등록 시 승패 무관하게 가챠권 5회 자동 적립)
               </span>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1573,7 +1573,7 @@ export default function App() {
                 ) : (
                   <Coins className="w-3 h-3 text-emerald-300" />
                 )}
-                <span>리워드 0.001 SOL → 1뽑기권 교환 (보유 {myAvailableGachaSol} SOL)</span>
+                <span>리워드 0.001 SOL → 1가챠권 교환 (보유 {myAvailableGachaSol} SOL)</span>
               </button>
               <button
                 type="button"
@@ -1591,7 +1591,7 @@ export default function App() {
                   <ArrowRightLeft className="w-3 h-3 text-purple-300" />
                 )}
                 <span>
-                  승점 1WIN → 뽑기권 5회 교환
+                  승점 1WIN → 가챠권 5회 교환
                   {mealWinSummaryByMember[selectedMember]
                     ? ` (신청가능 ${mealWinSummaryByMember[selectedMember].availableMealWins}WIN)`
                     : ''}
@@ -1638,7 +1638,7 @@ export default function App() {
           </div>
         </section>
 
-        {/* 전체 뽑기판 통합 최근 상황 로그 (평소 접기 1건 · 펼치기 시 10건/페이지 페이지네이션) */}
+        {/* 전체 가챠판 통합 최근 상황 로그 (평소 접기 1건 · 펼치기 시 10건/페이지 페이지네이션) */}
         {(() => {
           const LOGS_PAGE_SIZE = 10;
           const latestAllLog = allRecentLogs[0] || null;
@@ -1700,7 +1700,7 @@ export default function App() {
                 <div className="p-3 sm:p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <span className="font-black text-amber-300">🌐 전체 뽑기판 최근 상황 로그</span>
+                      <span className="font-black text-amber-300">🌐 전체 가챠판 최근 상황 로그</span>
                       <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[10px] font-mono font-bold">
                         총 {effectiveTotal}건
                       </span>
@@ -2039,7 +2039,7 @@ export default function App() {
           </>
         )}
 
-        {/* 3. 최근 UFO 뽑기 당첨 현황 (기본 4건 -> 더 보기 시 10건/페이지) */}
+        {/* 3. 최근 UFO 가챠 당첨 현황 (기본 4건 -> 더 보기 시 10건/페이지) */}
         {(() => {
           const RECENT_PREVIEW_COUNT = 4;
           const RECENT_PAGE_SIZE = 10;
@@ -2070,7 +2070,7 @@ export default function App() {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
                   <Trophy className="w-4 h-4 text-amber-400" />
-                  <span>최근 UFO 뽑기 당첨 현황</span>
+                  <span>최근 UFO 가챠 당첨 현황</span>
                   {totalRecentCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-mono font-bold">
                       총 {totalRecentCount}건
@@ -2099,7 +2099,7 @@ export default function App() {
 
               {totalRecentCount === 0 ? (
                 <p className="text-xs text-slate-500 py-4 text-center">
-                  아직 뽑기에 성공한 멤버가 없습니다. 첫 번째 당첨의 주인공이 되어보세요!
+                  아직 가챠에 성공한 멤버가 없습니다. 첫 번째 당첨의 주인공이 되어보세요!
                 </p>
               ) : (
                 <>
@@ -2220,7 +2220,7 @@ export default function App() {
           );
         })()}
 
-        {/* 4. 실시간 뽑기방 채팅 · 건의함 (익명닉 + 12인 스티커) */}
+        {/* 4. 실시간 가챠방 채팅 · 건의함 (익명닉 + 12인 스티커) */}
         <GachaLiveChat />
       </main>
 
@@ -2238,7 +2238,7 @@ export default function App() {
               ⏰ 정기 재정렬 · 리필 안내 ({resetTargetLabel} KST)
             </div>
             <div className="text-base sm:text-lg font-black tracking-tight">
-              {resetCountdownSec}초 뒤에 뽑기가 리셋됩니다.
+              {resetCountdownSec}초 뒤에 가챠가 리셋됩니다.
             </div>
           </div>
         </div>
@@ -2257,11 +2257,11 @@ export default function App() {
               </div>
               <h3 className="text-lg font-black text-white">
                 {resetCountdownSec && resetCountdownSec > 0
-                  ? `${resetCountdownSec}초 뒤에 뽑기가 리셋됩니다.`
-                  : '뽑기판 리셋 진행 중...'}
+                  ? `${resetCountdownSec}초 뒤에 가챠가 리셋됩니다.`
+                  : '가챠판 리셋 진행 중...'}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed break-keep">
-                정기 재정렬 및 리필({resetTargetLabel}) 적용을 위해 뽑기 페이지가 잠시 잠겼습니다. 리셋이 완료되면 자동으로 해제됩니다.
+                정기 재정렬 및 리필({resetTargetLabel}) 적용을 위해 가챠 페이지가 잠시 잠겼습니다. 리셋이 완료되면 자동으로 해제됩니다.
               </p>
             </div>
           </div>
@@ -2313,7 +2313,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 뽑기 시작 횟수 선택 & 연속 5가챠(+1 무료) 모달 */}
+      {/* 가챠 시작 횟수 선택 & 연속 5가챠(+1 무료) 모달 */}
       {isStartModalOpen && !isMachineSuspended && (() => {
         const maxTickets = selectedBalance.tickets;
         const parsedInput = parseInt(startPlayInput, 10);
@@ -2336,7 +2336,7 @@ export default function App() {
               <div className="text-center space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-black">
                   <Ticket className="w-3.5 h-3.5" />
-                  <span>{selectedMember} · 보유 뽑기권 {maxTickets}장</span>
+                  <span>{selectedMember} · 보유 가챠권 {maxTickets}장</span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white pt-1">
                   {maxTickets >= 5 ? '연속 5가챠를 진행하겠습니까?' : '몇 회 하시겠습니까?'}
@@ -2357,7 +2357,7 @@ export default function App() {
                 >
                   <span>🔥 예! 연속 5가챠 진행 (총 6회)</span>
                   <span className="text-[11px] font-bold text-slate-900/90">
-                    뽑기권 5장 사용 + 1회 무료 보너스 지급
+                    가챠권 5장 사용 + 1회 무료 보너스 지급
                   </span>
                 </button>
               )}
@@ -2365,7 +2365,7 @@ export default function App() {
               <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-300">
-                    {maxTickets >= 5 ? '또는 직접 횟수 입력' : '진행할 뽑기 횟수 입력'}
+                    {maxTickets >= 5 ? '또는 직접 횟수 입력' : '진행할 가챠 횟수 입력'}
                   </span>
                   <span className="text-[11px] text-slate-400 font-mono">최대 {maxTickets}회</span>
                 </div>
@@ -2388,7 +2388,7 @@ export default function App() {
                       if (isNaN(num)) return;
                       if (num > maxTickets) {
                         setStartPlayInput(String(maxTickets));
-                        setStartModalError(`보유 뽑기권(${maxTickets}장)을 넘을 수 없습니다.`);
+                        setStartModalError(`보유 가챠권(${maxTickets}장)을 넘을 수 없습니다.`);
                       } else if (num < 1) {
                         setStartPlayInput('1');
                         setStartModalError('');
@@ -2430,7 +2430,7 @@ export default function App() {
 
                 {maxTickets < 5 && (
                   <p className="text-[10px] text-slate-500 text-center">
-                    💡 뽑기권 5장 이상 보유 시 연속 5가챠(+1회 무료)를 이용할 수 있습니다.
+                    💡 가챠권 5장 이상 보유 시 연속 5가챠(+1회 무료)를 이용할 수 있습니다.
                   </p>
                 )}
               </div>
@@ -2459,7 +2459,7 @@ export default function App() {
                     : validCount
                     ? inputBonus > 0
                       ? `${validCount}장 시작 (총 ${inputTotal}회)`
-                      : `${validCount}회 뽑기 시작`
+                      : `${validCount}회 가챠 시작`
                     : '횟수 입력'}
                 </button>
               </div>
@@ -2468,7 +2468,7 @@ export default function App() {
         );
       })()}
 
-      {/* 뽑기 리워드(0.001 SOL = 1뽑기권) 교환 모달 */}
+      {/* 가챠 리워드(0.001 SOL = 1가챠권) 교환 모달 */}
       {isSolExchangeModalOpen && !isMachineSuspended && (() => {
         const parsedCount = parseInt(solExchangeInput, 10);
         const validCount =
@@ -2495,16 +2495,16 @@ export default function App() {
                   <span>{selectedMember} · 보유 {myAvailableGachaSol} SOL</span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white pt-1">
-                  뽑기권을 몇 장 교환하시겠습니까?
+                  가챠권을 몇 장 교환하시겠습니까?
                 </h3>
                 <p className="text-xs text-emerald-300 font-bold">
-                  0.001 SOL당 뽑기권 1장 (최대 {maxSolExchangeTickets}장 교환 가능)
+                  0.001 SOL당 가챠권 1장 (최대 {maxSolExchangeTickets}장 교환 가능)
                 </p>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-300">교환할 뽑기권 수량</span>
+                  <span className="font-bold text-slate-300">교환할 가챠권 수량</span>
                   <span className="text-[11px] text-slate-400 font-mono">최대 {maxSolExchangeTickets}장</span>
                 </div>
 
@@ -2585,7 +2585,7 @@ export default function App() {
                       <strong className="text-cyan-300 font-mono">{solAfter} SOL</strong>
                     </div>
                     <div className="flex items-center justify-between text-emerald-300 font-bold pt-0.5 border-t border-slate-800">
-                      <span>획득 뽑기권</span>
+                      <span>획득 가챠권</span>
                       <strong className="font-mono">+{validCount}장</strong>
                     </div>
                   </div>
@@ -2619,7 +2619,7 @@ export default function App() {
         );
       })()}
 
-      {/* 연속 2회 이상 뽑기 주의 안내 팝업 */}
+      {/* 연속 2회 이상 가챠 주의 안내 팝업 */}
       {pendingMultiPlayCount !== null && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
@@ -2633,15 +2633,15 @@ export default function App() {
               ⚠️
             </div>
             <div className="space-y-2">
-              <h3 className="text-base font-black text-amber-300">연속 뽑기 주의 안내</h3>
+              <h3 className="text-base font-black text-amber-300">연속 가챠 주의 안내</h3>
               <p className="text-xs sm:text-sm text-white font-bold leading-relaxed break-keep">
-                연속 뽑기를 시도합니다. 도중에 브라우져를 나가면 뽑기는 무효가 되고 뽑기권(티켓)은 반환받지 못 합니다.
+                연속 가챠를 시도합니다. 도중에 브라우져를 나가면 가챠는 무효가 되고 가챠권(티켓)은 반환받지 못 합니다.
               </p>
               <p className="text-[11px] text-emerald-300 font-bold">
-                ※ 연속 뽑기 도중 조기 당첨 시 남은 미사용 뽑기권은 자동으로 정상 반환됩니다.
+                ※ 연속 가챠 도중 조기 당첨 시 남은 미사용 가챠권은 자동으로 정상 반환됩니다.
               </p>
               <p className="text-[11px] text-slate-400">
-                (선택한 뽑기권 {pendingMultiPlayCount}장
+                (선택한 가챠권 {pendingMultiPlayCount}장
                 {Math.floor(pendingMultiPlayCount / 5) > 0
                   ? ` + 무료 보너스 ${Math.floor(pendingMultiPlayCount / 5)}회 = 총 ${
                       pendingMultiPlayCount + Math.floor(pendingMultiPlayCount / 5)
@@ -2693,7 +2693,7 @@ export default function App() {
         const boxSpecs = [
           { slot: 0, shortName: '1번 프리렌', fullName: '프리렌 박스 #1', difficulty: '5 / 10 (보통)', shortDiff: '난이도 5', note: '가볍고 컴팩트하여 회전·기울기 공략이 수월한 입문용 상자' },
           { slot: 1, shortName: '2번 네즈코', fullName: '네즈코 박스 #2', difficulty: '6 / 10 (중상)', shortDiff: '난이도 6', note: '표준 규격과 무게의 정석 아케이드 브릿지 밸런스 상자' },
-          { slot: 2, shortName: '3번 페른', fullName: '페른 박스 #3', difficulty: '5.5 / 10 (보통)', shortDiff: '난이도 5.5', note: '균형 잡힌 중경량 박스 (전체 12종 상세 스펙은 상단 [뽑기정보] 참조)' },
+          { slot: 2, shortName: '3번 페른', fullName: '페른 박스 #3', difficulty: '5.5 / 10 (보통)', shortDiff: '난이도 5.5', note: '균형 잡힌 중경량 박스 (전체 12종 상세 스펙은 상단 [가챠정보] 참조)' },
           { slot: 3, shortName: '4번 레제', fullName: '레제 박스 #4', difficulty: '8 / 10 (고난도)', shortDiff: '난이도 8', note: '중앙 Bar 틈새(0.73) 여유가 좁고 가장 길고 무거운 고난도 마스터 상자' },
           { slot: 4, shortName: '5번 바니카', fullName: '바니카 박스 #5', difficulty: '6.5 / 10 (중상·정사각)', shortDiff: '난이도 6.5', note: '정사각형에 가까운 와이드 스페셜 상자! 평면으로는 안 빠지며 옆으로 세우거나 지그시 눌러 넣는 공략이 유효합니다.' },
           { slot: 5, shortName: '6번 산드로네(인형)', fullName: '산드로네 쿠션 인형 #6', difficulty: '6.5 / 10 (중상·입체 쿠션)', shortDiff: '난이도 6.5', note: '최초의 3D 입체 다이컷 쿠션 인형! 푹신하고 얇은 두께(0.44)와 실루엣 복합 물리를 활용해 옆으로 기울이거나 눌러 넣으면 틈새로 쏙 빠집니다.' },
@@ -2719,7 +2719,7 @@ export default function App() {
                   </div>
                   <div>
                     <h2 className="text-base font-black text-white">UFO 공지사항</h2>
-                    <p className="text-[11px] text-slate-400">Rapier3D 3D UFO 브릿지 뽑기 업데이트 및 안내</p>
+                    <p className="text-[11px] text-slate-400">Rapier3D 3D UFO 브릿지 가챠 업데이트 및 안내</p>
                   </div>
                 </div>
                 <button
@@ -2762,7 +2762,7 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Ticket className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-rose-300">신규 캡슐토이(#15) 오픈!</strong> 상단 카테고리의 <strong className="text-white">[캡슐]</strong> 탭에서 입장할 수 있으며, 크레인 조작 없이 <strong className="text-amber-300">뽑기권 1장 걸기(당첨 10%) / 2장 걸기(25%) / 3장 걸기(40%)</strong>를 선택해 레버만 돌리면 됩니다. 당첨 시 <strong className="text-white">제로투 · 나미 · 요르 포져</strong> 중 한 명이 <strong className="text-emerald-300">0.005 SOL</strong>과 함께 배출구로 떨어집니다. 드럼 속 캡슐들도 밀판과 동일한 입체(투톤+밴드) 룩으로 다듬었고, 레버를 돌리면 실제로 그 무더기 중 하나가 뽑혀 떨어지는 모션이 재생됩니다.
+                          <strong className="text-rose-300">신규 캡슐토이(#15) 오픈!</strong> 상단 카테고리의 <strong className="text-white">[캡슐]</strong> 탭에서 입장할 수 있으며, 크레인 조작 없이 <strong className="text-amber-300">가챠권 1장 걸기(당첨 10%) / 2장 걸기(25%) / 3장 걸기(40%)</strong>를 선택해 레버만 돌리면 됩니다. 당첨 시 <strong className="text-white">제로투 · 나미 · 요르 포져</strong> 중 한 명이 <strong className="text-emerald-300">0.005 SOL</strong>과 함께 배출구로 떨어집니다. 드럼 속 캡슐들도 밀판과 동일한 입체(투톤+밴드) 룩으로 다듬었고, 레버를 돌리면 실제로 그 무더기 중 하나가 뽑혀 떨어지는 모션이 재생됩니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
@@ -2780,7 +2780,7 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Megaphone className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-violet-300">사운드 추가:</strong> 캡슐토이 레버를 돌릴 때와 캡슐이 뒤섞일 때 각각 전용 효과음이 재생되고, 모든 뽑기(피규어·인형·밀판·캡슐) 당첨 효과음도 2종 중 랜덤으로 재생되도록 다양화했습니다.
+                          <strong className="text-violet-300">사운드 추가:</strong> 캡슐토이 레버를 돌릴 때와 캡슐이 뒤섞일 때 각각 전용 효과음이 재생되고, 모든 가챠(피규어·인형·밀판·캡슐) 당첨 효과음도 2종 중 랜덤으로 재생되도록 다양화했습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
@@ -2805,7 +2805,7 @@ export default function App() {
                         📌 261127 공지
                       </span>
                       <span className="text-xs sm:text-sm font-bold text-white truncate">
-                        3D 인형뽑기 전면 개편 · 13종 개별 물리 세팅 · 편의/UI 대개선
+                        3D 인형가챠 전면 개편 · 13종 개별 물리 세팅 · 편의/UI 대개선
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -2823,13 +2823,13 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Sparkles className="w-4 h-4 text-pink-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-pink-300">3D 인형 5종 클래식 인형뽑기 전면 전환!</strong> (<strong className="text-white">#2 마린 · #5 타야마 · #8 미쿠 · #11 산드로네 · #13 마키마</strong>) — 기존 하시와타시 Bar 대신 <strong className="text-amber-300">볼륨감 있게 키운 경량 3D 인형 5개를 바닥 전역에 넓게 흩뿌려 두고</strong>, <strong className="text-sky-300">상·하·좌·우 4방향 자유 이동 + [뽑기] 버튼</strong>과 <strong className="text-cyan-300">타원형 메탈 헤드 + 컴팩트 스틸 4방향 집게(장거리 운반 토크 감쇠·X→Z 직각 운반·확률 강력 그립)</strong>로 집어 올려 <strong className="text-emerald-300">좌측 하단(초기 위치) WIN 구멍 위로 운반·낙하</strong>시키면 당첨됩니다! (재고 5개 소진 시 품절)
+                          <strong className="text-pink-300">3D 인형 5종 클래식 인형가챠 전면 전환!</strong> (<strong className="text-white">#2 마린 · #5 타야마 · #8 미쿠 · #11 산드로네 · #13 마키마</strong>) — 기존 하시와타시 Bar 대신 <strong className="text-amber-300">볼륨감 있게 키운 경량 3D 인형 5개를 바닥 전역에 넓게 흩뿌려 두고</strong>, <strong className="text-sky-300">상·하·좌·우 4방향 자유 이동 + [가챠] 버튼</strong>과 <strong className="text-cyan-300">타원형 메탈 헤드 + 컴팩트 스틸 4방향 집게(장거리 운반 토크 감쇠·X→Z 직각 운반·확률 강력 그립)</strong>로 집어 올려 <strong className="text-emerald-300">좌측 하단(초기 위치) WIN 구멍 위로 운반·낙하</strong>시키면 당첨됩니다! (재고 5개 소진 시 품절)
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Info className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-violet-300">13종 뽑기판별 고유 물리·크레인·Bar 세팅 적용:</strong> #1 페른을 기본값으로 두고 나머지 12개 뽑기판의 <strong className="text-white">4개 Bar 간격, 크레인 헤드 크기, 집게 길이/두께, 닫힘·유지 토크, 팁 마찰</strong>을 난이도에 맞춰 모두 다르게 튜닝했습니다. (상단 <strong>[뽑기정보]</strong>에서 확인 가능)
+                          <strong className="text-violet-300">13종 가챠판별 고유 물리·크레인·Bar 세팅 적용:</strong> #1 페른을 기본값으로 두고 나머지 12개 가챠판의 <strong className="text-white">4개 Bar 간격, 크레인 헤드 크기, 집게 길이/두께, 닫힘·유지 토크, 팁 마찰</strong>을 난이도에 맞춰 모두 다르게 튜닝했습니다. (상단 <strong>[가챠정보]</strong>에서 확인 가능)
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
@@ -2841,13 +2841,13 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Gift className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-amber-300">리워드 밸런스 재조정:</strong> 3D 인형 뽑기는 일괄 <strong className="text-white">0.001 SOL</strong>, 일반 피규어 박스 뽑기는 <strong className="text-white">0.001 ~ 0.003 SOL</strong> 범위에서 난이도별 적용됩니다.
+                          <strong className="text-amber-300">리워드 밸런스 재조정:</strong> 3D 인형 가챠는 일괄 <strong className="text-white">0.001 SOL</strong>, 일반 피규어 박스 가챠는 <strong className="text-white">0.001 ~ 0.003 SOL</strong> 범위에서 난이도별 적용됩니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Radio className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-cyan-300">편의 기능 & UI 대개선:</strong> 상단 좌측 <strong className="text-white">[선택] / [랜덤] / [관전]</strong>(진행 중 뽑기 자동 이동·다중 선택) 버튼 및 1~13번 탭 가로 스크롤·화살표 추가, <strong className="text-white">전체 통합 + 뽑기판별 이중 최근 상황 로그</strong> 적용(모바일 가로 한 줄 정리), PC 뽑기 시작 시 <strong className="text-white">스크롤 간섭 없는 확대 집중 모드</strong> 자동 전환 및 모든 팝업 <strong className="text-white">Enter/Esc</strong> 단축키 지원!
+                          <strong className="text-cyan-300">편의 기능 & UI 대개선:</strong> 상단 좌측 <strong className="text-white">[선택] / [랜덤] / [관전]</strong>(진행 중 가챠 자동 이동·다중 선택) 버튼 및 1~13번 탭 가로 스크롤·화살표 추가, <strong className="text-white">전체 통합 + 가챠판별 이중 최근 상황 로그</strong> 적용(모바일 가로 한 줄 정리), PC 가챠 시작 시 <strong className="text-white">스크롤 간섭 없는 확대 집중 모드</strong> 자동 전환 및 모든 팝업 <strong className="text-white">Enter/Esc</strong> 단축키 지원!
                         </span>
                       </p>
                     </div>
@@ -2866,7 +2866,7 @@ export default function App() {
                         📌 261126 공지
                       </span>
                       <span className="text-xs sm:text-sm font-bold text-white truncate">
-                        13종 뽑기판 확장 · 실시간 관전(LIVE) · Rapier3D 업그레이드
+                        13종 가챠판 확장 · 실시간 관전(LIVE) · Rapier3D 업그레이드
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -2884,31 +2884,31 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                         <span>
-                          UFO 뽑기 물리 엔진이 <strong className="text-emerald-300">Rapier3D (Rust WASM · 120Hz)</strong>로 전면 업그레이드되었습니다. <strong className="text-white">2축 짐벌 케이블, 실제 토크 관절 집게, 상품 통과폭 맞춤형 중앙 빨간 Bar 간격, 편심 무게중심</strong>으로 실제 오락실 손맛을 구현했습니다.
+                          UFO 가챠 물리 엔진이 <strong className="text-emerald-300">Rapier3D (Rust WASM · 120Hz)</strong>로 전면 업그레이드되었습니다. <strong className="text-white">2축 짐벌 케이블, 실제 토크 관절 집게, 상품 통과폭 맞춤형 중앙 빨간 Bar 간격, 편심 무게중심</strong>으로 실제 오락실 손맛을 구현했습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Gift className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <span>
-                          뽑기판이 <strong className="text-amber-300">총 13종(피규어 박스 8종 + 3D 입체 인형 5종)</strong>으로 대폭 확장·랜덤 재배치되었습니다! (노엘 제거 · 페른/루시/렘/시노부 박스 및 <strong className="text-pink-300">키타가와 마린·하쿠네 미쿠·타야마·마키마 3D 인형</strong> 추가)
+                          가챠판이 <strong className="text-amber-300">총 13종(피규어 박스 8종 + 3D 입체 인형 5종)</strong>으로 대폭 확장·랜덤 재배치되었습니다! (노엘 제거 · 페른/루시/렘/시노부 박스 및 <strong className="text-pink-300">키타가와 마린·하쿠네 미쿠·타야마·마키마 3D 인형</strong> 추가)
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Info className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
                         <span>
-                          상단 UFO 공지 오른쪽에 <strong className="text-violet-300">[뽑기정보]</strong> 버튼이 추가되어 13종 상자·3D 인형의 크기·무게·빨간 Bar 내경·리워드·공략 팁을 한눈에 확인할 수 있습니다.
+                          상단 UFO 공지 오른쪽에 <strong className="text-violet-300">[가챠정보]</strong> 버튼이 추가되어 13종 상자·3D 인형의 크기·무게·빨간 Bar 내경·리워드·공략 팁을 한눈에 확인할 수 있습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Radio className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-cyan-300">실시간 관전(LIVE)</strong> 기능이 적용되었습니다! 다른 멤버가 뽑기를 진행 중일 때 흐린 배경 너머로 크레인과 상품의 움직임을 실시간으로 구경할 수 있습니다.
+                          <strong className="text-cyan-300">실시간 관전(LIVE)</strong> 기능이 적용되었습니다! 다른 멤버가 가챠를 진행 중일 때 흐린 배경 너머로 크레인과 상품의 움직임을 실시간으로 구경할 수 있습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <RefreshCw className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          신규 효과음·연출(<strong className="text-white">뽑기 시작!</strong> · <strong className="text-amber-300">아슬 아슬!</strong> · <strong className="text-emerald-300">당첨!</strong>) 및 <strong className="text-white">최근 상황 로그 접기/펼치기(10건 페이지네이션)</strong>가 추가되었고, 폭죽 잔상 버그와 점검 중 보안 검증을 강화했습니다.
+                          신규 효과음·연출(<strong className="text-white">가챠 시작!</strong> · <strong className="text-amber-300">아슬 아슬!</strong> · <strong className="text-emerald-300">당첨!</strong>) 및 <strong className="text-white">최근 상황 로그 접기/펼치기(10건 페이지네이션)</strong>가 추가되었고, 폭죽 잔상 버그와 점검 중 보안 검증을 강화했습니다.
                         </span>
                       </p>
                     </div>
@@ -2927,7 +2927,7 @@ export default function App() {
                         📌 261125 공지
                       </span>
                       <span className="text-xs sm:text-sm font-bold text-slate-200 truncate">
-                        개별 6개 뽑기판 개편 · 물리 & 리워드 정책
+                        개별 6개 가챠판 개편 · 물리 & 리워드 정책
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -2946,7 +2946,7 @@ export default function App() {
                         <p className="flex items-start gap-2">
                           <Sparkles className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                           <span>
-                            각 상품끼리 충돌 없이 집중 공략할 수 있도록 <strong className="text-cyan-300">개별 6개 뽑기판 (1판 1상품 · 박스 5종 + 입체 쿠션 인형 1종)</strong>으로 개편되었습니다! 상단 <strong className="text-white">1~6번 탭</strong> 또는 하단 <strong className="text-white">[이전 뽑기] / [다음 뽑기]</strong> 버튼으로 원하는 뽑기판을 선택해 도전하세요. (평균 난이도 <strong className="text-white">6.5 중상</strong>)
+                            각 상품끼리 충돌 없이 집중 공략할 수 있도록 <strong className="text-cyan-300">개별 6개 가챠판 (1판 1상품 · 박스 5종 + 입체 쿠션 인형 1종)</strong>으로 개편되었습니다! 상단 <strong className="text-white">1~6번 탭</strong> 또는 하단 <strong className="text-white">[이전 가챠] / [다음 가챠]</strong> 버튼으로 원하는 가챠판을 선택해 도전하세요. (평균 난이도 <strong className="text-white">6.5 중상</strong>)
                           </span>
                         </p>
                         <p className="ml-6 text-[11px] sm:text-xs text-slate-400 font-semibold">
@@ -3011,7 +3011,7 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <RefreshCw className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          각 뽑기판 상품은 초기 세팅·재정렬·리필 시 <strong className="text-white">중앙 정위치</strong>에 배치되며, 한쪽 집게가 상자에 걸려도 끝까지 하강해 반대쪽 집게로 파고들어 밀어내거나 비스듬히 들어올리는 등 <strong className="text-white">실제 오락실에 가까운 크레인 물리</strong>로 대폭 개선했습니다.
+                          각 가챠판 상품은 초기 세팅·재정렬·리필 시 <strong className="text-white">중앙 정위치</strong>에 배치되며, 한쪽 집게가 상자에 걸려도 끝까지 하강해 반대쪽 집게로 파고들어 밀어내거나 비스듬히 들어올리는 등 <strong className="text-white">실제 오락실에 가까운 크레인 물리</strong>로 대폭 개선했습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
@@ -3023,19 +3023,19 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Camera className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          항공뷰·측면뷰(우측뷰)에서는 크레인 조작이 불가능하며, 뽑기를 시작하면 <strong className="text-white">자동으로 정면뷰로 전환</strong>되어 진행됩니다. (정면에서 <strong className="text-white">까치발 업/다운 최대 45°</strong>까지는 조작 가능)
+                          항공뷰·측면뷰(우측뷰)에서는 크레인 조작이 불가능하며, 가챠를 시작하면 <strong className="text-white">자동으로 정면뷰로 전환</strong>되어 진행됩니다. (정면에서 <strong className="text-white">까치발 업/다운 최대 45°</strong>까지는 조작 가능)
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <Coins className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          뽑기 리워드는 식사배틀 리워드와 별도로 운영되며, 보유 중인 뽑기 리워드 잔고 내에서 <strong className="text-white">원하는 SOL 수량을 직접 입력</strong>해 신청(업비트 입금 시 <strong className="text-amber-300">0.02 SOL 이상</strong> 권장)하거나 <strong className="text-white">0.001 SOL당 뽑기권 1회</strong>로 즉시 교환할 수 있습니다.
+                          가챠 리워드는 식사배틀 리워드와 별도로 운영되며, 보유 중인 가챠 리워드 잔고 내에서 <strong className="text-white">원하는 SOL 수량을 직접 입력</strong>해 신청(업비트 입금 시 <strong className="text-amber-300">0.02 SOL 이상</strong> 권장)하거나 <strong className="text-white">0.001 SOL당 가챠권 1회</strong>로 즉시 교환할 수 있습니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2">
                         <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          연속 뽑기 도중 상품을 조기 당첨하면 <strong className="text-emerald-300">남은 미사용 뽑기권은 자동 반환</strong>되며, 승점 교환은 신청 가능 리워드 WIN(1WIN 이상)만 가능합니다.
+                          연속 가챠 도중 상품을 조기 당첨하면 <strong className="text-emerald-300">남은 미사용 가챠권은 자동 반환</strong>되며, 승점 교환은 신청 가능 리워드 WIN(1WIN 이상)만 가능합니다.
                         </span>
                       </p>
                     </div>
@@ -3072,7 +3072,7 @@ export default function App() {
                       <p className="flex items-start gap-2">
                         <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                         <span>
-                          뽑기 상품의 재정렬과 refill은 <strong className="text-amber-300">10:30, 14:00, 23:00</strong>에 자동으로 진행됩니다.
+                          가챠 상품의 재정렬과 refill은 <strong className="text-amber-300">10:30, 14:00, 23:00</strong>에 자동으로 진행됩니다.
                         </span>
                       </p>
                       <p className="flex items-start gap-2 text-slate-400">
@@ -3100,7 +3100,7 @@ export default function App() {
         );
       })()}
 
-      {/* UFO 뽑기 명예의 전당 모달 */}
+      {/* UFO 가챠 명예의 전당 모달 */}
       <LeaderboardModal
         isOpen={isLeaderboardOpen}
         onClose={() => setIsLeaderboardOpen(false)}
@@ -3111,7 +3111,7 @@ export default function App() {
         onSelectMemberReward={(member) => handleOpenGachaReward(member, false)}
       />
 
-      {/* UFO 뽑기 리워드 신청 & 지급 현황 모달 */}
+      {/* UFO 가챠 리워드 신청 & 지급 현황 모달 */}
       <RewardModal
         isOpen={isRewardModalOpen}
         onClose={() => {

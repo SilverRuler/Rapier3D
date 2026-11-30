@@ -236,7 +236,7 @@ export const GachaLiveChat: React.FC = () => {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
           <MessageSquare className="w-4 h-4 text-emerald-400" />
-          <span>실시간 뽑기방 채팅 · 건의함</span>
+          <span>실시간 가챠방 채팅 · 건의함</span>
           <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono font-bold">
             {messages.length}건 · LIVE
           </span>

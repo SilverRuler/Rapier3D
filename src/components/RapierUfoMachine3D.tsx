@@ -198,7 +198,7 @@ const SLOT_SYMBOL_LABEL: Record<string, string> = Object.fromEntries(
 );
 const SLOT_IDLE_REELS = ['cherry', 'bell', 'star'];
 
-// 4300 연습실(sandboxMode)에서 뽑기권/DB를 건드리지 않고 동일 확률만 재현하기 위한 테이블.
+// 4300 연습실(sandboxMode)에서 가챠권/DB를 건드리지 않고 동일 확률만 재현하기 위한 테이블.
 // 서버(/api/gacha/slot)의 가중치·당첨률과 동일하게 유지해야 함.
 const SLOT_SIM_WIN_RATE = 0.12;
 const SLOT_SIM_WEIGHTS: Record<string, number> = {
@@ -246,6 +246,26 @@ const JANKEN_HAND_LABEL: Record<JankenHand, string> = {
   paper: '보',
 };
 const JANKEN_CYCLE: JankenHand[] = ['rock', 'scissors', 'paper'];
+
+// seed+slot으로 "그 순간의 손모양"을 결정하는 결정적 해시 — 서버(janken/route.ts)와
+// 완전히 동일한 알고리즘을 써야 한다. 고정 순환(rock→scissors→paper)이 아니라
+// 매 슬롯마다 완전히 랜덤한 순서로 나오게 해서 패턴을 외워서 이기는 것을 막는다.
+function jankenSlotHashIndex(seed: number, slot: number): number {
+  let x = (seed + slot * 0x9e3779b9) | 0;
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = x ^ (x >>> 16);
+  return Math.abs(x) % JANKEN_CYCLE.length;
+}
+function jankenHandAtSlot(seed: number, slot: number): JankenHand {
+  return JANKEN_CYCLE[jankenSlotHashIndex(seed, slot)];
+}
+function jankenRandomSeed(): number {
+  return Math.floor(Math.random() * 0x7fffffff);
+}
+function jankenRandomIntervalMs(): number {
+  return 90 + Math.floor(Math.random() * 60); // 90~150ms, 매우 빠른 전환
+}
 
 // 캡슐토이(#15) 대표 썸네일 — 포켓몬 밀판(#14) 대표 이미지와 동일하게 3개 캡슐을 겹쳐서 표시
 function CapsuleTrioThumb({ className = '' }: { className?: string }) {
@@ -793,7 +813,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       let ticketsByMember: Record<string, any> = {};
 
       if (sandboxMode) {
-        // 연습실: 실제 DB/뽑기권에 영향 없이 동일한 확률만 재현
+        // 연습실: 실제 DB/가챠권에 영향 없이 동일한 확률만 재현
         await new Promise((r) => setTimeout(r, 1600));
         const winRate = CAPSULE_WIN_RATES[capsuleTicketsUsed] ?? CAPSULE_WIN_RATES[1];
         won = Math.random() * 100 < winRate;
@@ -807,7 +827,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         const data = await resp.json();
         await new Promise((r) => setTimeout(r, 1600));
         if (!resp.ok || !data.success) {
-          setCapsuleError(data.message || '캡슐 뽑기 실패');
+          setCapsuleError(data.message || '캡슐 가챠 실패');
           return;
         }
         won = !!data.won;
@@ -882,9 +902,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       setSlotError('유저를 먼저 선택하세요');
       return;
     }
-    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    // 연습실(4300)은 가챠권 보유량과 무관하게 무한 플레이
     if (!sandboxMode && selectedMemberTickets < 1) {
-      setSlotError('뽑기권이 부족합니다');
+      setSlotError('가챠권이 부족합니다');
       return;
     }
     setSlotError('');
@@ -905,7 +925,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     }, 80);
 
     try {
-      // 연습실: 실제 DB/뽑기권에 영향 없이 동일한 확률만 로컬에서 재현
+      // 연습실: 실제 DB/가챠권에 영향 없이 동일한 확률만 로컬에서 재현
       if (sandboxMode) {
         await new Promise((r) => setTimeout(r, 900));
         if (slotSpinTimerRef.current) {
@@ -996,6 +1016,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   const jankenCycleStartRef = useRef<number>(0);
   const jankenIntervalRef = useRef<number>(300);
   const jankenPhaseOffsetRef = useRef<number>(0);
+  const jankenSeedRef = useRef<number>(0);
   const jankenTickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopJankenTicker = useCallback(() => {
@@ -1007,11 +1028,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
 
   const startJankenTicker = useCallback(() => {
     stopJankenTicker();
+    // 매우 빠르게(인터벌보다 짧은 틱으로) 화면을 갱신해 완전 랜덤 순서를 체감하게 함
     jankenTickTimerRef.current = setInterval(() => {
       const elapsed = Date.now() - jankenCycleStartRef.current + jankenPhaseOffsetRef.current;
-      const idx = Math.floor(elapsed / jankenIntervalRef.current) % JANKEN_CYCLE.length;
-      setJankenHandIndex(idx);
-    }, 40);
+      const slot = Math.floor(elapsed / jankenIntervalRef.current);
+      setJankenHandIndex(jankenSlotHashIndex(jankenSeedRef.current, slot));
+    }, 25);
   }, [stopJankenTicker]);
 
   const handleJankenStart = useCallback(async () => {
@@ -1020,9 +1042,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       setJankenError('유저를 먼저 선택하세요');
       return;
     }
-    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    // 연습실(4300)은 가챠권 보유량과 무관하게 무한 플레이
     if (!sandboxMode && selectedMemberTickets < 1) {
-      setJankenError('뽑기권이 부족합니다');
+      setJankenError('가챠권이 부족합니다');
       return;
     }
     setJankenError('');
@@ -1031,8 +1053,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     // 연습실: 서버 라운드 발급 없이 로컬 타이밍만으로 사이클을 돌림
     if (sandboxMode) {
       jankenRoundIdRef.current = 'sandbox';
-      jankenIntervalRef.current = 260 + Math.floor(Math.random() * 120);
+      jankenIntervalRef.current = jankenRandomIntervalMs();
       jankenPhaseOffsetRef.current = Math.floor(Math.random() * jankenIntervalRef.current);
+      jankenSeedRef.current = jankenRandomSeed();
       jankenCycleStartRef.current = Date.now();
       setJankenPhase('cycling');
       startJankenTicker();
@@ -1053,6 +1076,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       jankenRoundIdRef.current = data.roundId;
       jankenIntervalRef.current = data.intervalMs;
       jankenPhaseOffsetRef.current = data.phaseOffsetMs;
+      jankenSeedRef.current = data.seed;
       jankenCycleStartRef.current = Date.now();
       setJankenPhase('cycling');
       startJankenTicker();
@@ -1060,7 +1084,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         won: false,
         winRecord: null,
         ticketsByMember: data.ticketsByMember || {},
-        message: '🎮 짱켄맨 시작! (뽑기권 1장 소모)',
+        message: '🎮 짱켄맨 시작! (가챠권 1장 소모)',
       });
     } catch (e: any) {
       setJankenError(e?.message || '네트워크 오류');
@@ -1075,14 +1099,15 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       // 연습실: 서버와 동일한 사이클 계산식으로 그 순간의 손모양을 로컬 판정
       if (sandboxMode) {
         const elapsed = Date.now() - jankenCycleStartRef.current + jankenPhaseOffsetRef.current;
-        const idx = Math.floor(elapsed / jankenIntervalRef.current) % JANKEN_CYCLE.length;
-        const serverHand = JANKEN_CYCLE[idx];
+        const slot = Math.floor(elapsed / jankenIntervalRef.current);
+        const serverHand = jankenHandAtSlot(jankenSeedRef.current, slot);
 
         if (hand === serverHand) {
           setJankenTieFlash(true);
           setTimeout(() => setJankenTieFlash(false), 650);
-          jankenIntervalRef.current = 260 + Math.floor(Math.random() * 120);
+          jankenIntervalRef.current = jankenRandomIntervalMs();
           jankenPhaseOffsetRef.current = Math.floor(Math.random() * jankenIntervalRef.current);
+          jankenSeedRef.current = jankenRandomSeed();
           jankenCycleStartRef.current = Date.now();
           startJankenTicker();
           return;
@@ -1099,7 +1124,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           outcome: beats ? 'win' : 'lose',
           serverHand,
           message: beats
-            ? '🎉 승리! (연습실에서는 뽑기권이 지급되지 않습니다)'
+            ? '🎉 승리! (연습실에서는 가챠권이 지급되지 않습니다)'
             : '😢 패배... 다음 기회에!',
         });
         return;
@@ -1124,6 +1149,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           setTimeout(() => setJankenTieFlash(false), 650);
           jankenIntervalRef.current = data.intervalMs;
           jankenPhaseOffsetRef.current = data.phaseOffsetMs;
+          jankenSeedRef.current = data.seed;
           jankenCycleStartRef.current = Date.now();
           startJankenTicker();
           return;
@@ -1159,7 +1185,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     return () => stopJankenTicker();
   }, [stopJankenTicker]);
 
-  // 파친코 전용 상태 — 뽑기권 1장 = 쇠구슬 10개, 스타트 챠카 진입 시 서버가 릴/당첨 판정
+  // 파친코 전용 상태 — 가챠권 1장 = 쇠구슬 10개, 스타트 챠카 진입 시 서버가 릴/당첨 판정
   const [showPachinko, setShowPachinko] = useState(false);
   const [pachinkoBalls, setPachinkoBalls] = useState(0);
   const [pachinkoReels, setPachinkoReels] = useState<string[]>(['-', '-', '-']);
@@ -1178,18 +1204,18 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       setPachinkoError('유저를 먼저 선택하세요');
       return;
     }
-    // 연습실(4300)은 뽑기권 보유량과 무관하게 무한 플레이
+    // 연습실(4300)은 가챠권 보유량과 무관하게 무한 플레이
     if (!sandboxMode && selectedMemberTickets < 1) {
-      setPachinkoError('뽑기권이 부족합니다');
+      setPachinkoError('가챠권이 부족합니다');
       return;
     }
     setPachinkoError('');
 
-    // 연습실: 뽑기권 소모 없이 구슬만 무료 지급
+    // 연습실: 가챠권 소모 없이 구슬만 무료 지급
     if (sandboxMode) {
       pachinkoSessionRef.current = 'sandbox';
       setPachinkoBalls((prev) => prev + 10);
-      setPachinkoMsg('🪙 (연습실) 쇠구슬 10개 지급 · 뽑기권은 소모되지 않습니다');
+      setPachinkoMsg('🪙 (연습실) 쇠구슬 10개 지급 · 가챠권은 소모되지 않습니다');
       return;
     }
 
@@ -1212,7 +1238,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         won: false,
         winRecord: null,
         ticketsByMember: data.ticketsByMember || {},
-        message: `🪙 파친코 쇠구슬 ${data.balls}개 구입 (뽑기권 1장)`,
+        message: `🪙 파친코 쇠구슬 ${data.balls}개 구입 (가챠권 1장)`,
       });
     } catch (e: any) {
       setPachinkoError(e?.message || '네트워크 오류');
@@ -1766,24 +1792,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   // 미니게임으로 전환되면 크레인 스테이지(mountRef)가 언마운트되므로 렌더러를 정리(cleanup)해야 하고,
   // 다시 크레인으로 돌아오면 새로 생성된 div에 캔버스를 다시 붙이기 위해 effect가 재실행되어야 한다.
   const isMiniGameActive = showSlotMachine || showJanken || showPachinko;
-  // 개별 미니게임 운영 중단(점검중) 여부 — 관리자는 점검 중에도 확인/테스트 가능
+  // 개별 미니게임 운영 중단(점검중) 여부 — 기존 피규어/인형/밀판 중단과 동일한 방식으로,
+  // 탭 자체는 그대로 눌리고(disabled 아님) 게임 화면 안에 점검중 오버레이가 뜬다.
+  // 관리자는 점검 중에도 화면이 가려지지 않고 정상적으로 확인/테스트할 수 있다.
   const isSlotSuspended = suspendedMinigames.includes('slot') && !isAdmin;
   const isJankenSuspended = suspendedMinigames.includes('janken') && !isAdmin;
   const isPachinkoSuspended = suspendedMinigames.includes('pachinko') && !isAdmin;
-
-  // 플레이 중에 운영 중단이 적용되면(관리자가 중단 전환) 즉시 미니게임 화면에서 빼낸다.
-  useEffect(() => {
-    if (isSlotSuspended && showSlotMachine) setShowSlotMachine(false);
-    if (isJankenSuspended && showJanken) setShowJanken(false);
-    if (isPachinkoSuspended && showPachinko) setShowPachinko(false);
-  }, [
-    isSlotSuspended,
-    isJankenSuspended,
-    isPachinkoSuspended,
-    showSlotMachine,
-    showJanken,
-    showPachinko,
-  ]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -2094,7 +2108,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           }
         });
 
-        // 3D 인형뽑기 전용: 클래식 산더미 바닥판 + 좌전방 배출구 구멍(WIN) + 아크릴 칸막이
+        // 3D 인형가챠 전용: 클래식 산더미 바닥판 + 좌전방 배출구 구멍(WIN) + 아크릴 칸막이
         const plushFloorSlabs = isPlushMachine
           ? [
               { cx: 0.61, cy: PLUSH_FLOOR_Y - 0.06, cz: 0, w: 2.34, h: 0.12, d: 3.76 },
@@ -2335,7 +2349,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         scene.add(ufoHeadGroup);
 
         if (isFourProngMachine) {
-          // 3D 인형뽑기 전용: 얇은 스틸 4집게와 어울리는 브러시드 메탈 타원형 구 헤드
+          // 3D 인형가챠 전용: 얇은 스틸 4집게와 어울리는 브러시드 메탈 타원형 구 헤드
           const ovalHead = new THREE.Mesh(
             new THREE.SphereGeometry(0.37, 32, 24),
             new THREE.MeshStandardMaterial({
@@ -2571,7 +2585,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         });
 
         if (isPlushMachine) {
-          // 3D 인형뽑기 바닥판과 ㄱ자 외벽은 상품뿐 아니라 크레인 집게/헤드와도 충돌시켜 바닥 관통 원천 차단
+          // 3D 인형가챠 바닥판과 ㄱ자 외벽은 상품뿐 아니라 크레인 집게/헤드와도 충돌시켜 바닥 관통 원천 차단
           const plushStageGroup = makeGroup(G_BAR, G_PRIZE | G_ARM | G_HEAD);
           for (const s of plushFloorSlabs) {
             world.createCollider(
@@ -3585,7 +3599,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               }
             }
           } else if (curPhase === 'carrying') {
-            // 인형 뽑기: 거리 비례 토크 감쇠 + 진동 / 밀판 뽑기: 바리케이트 넘어 밀판 위로 안정 운반
+            // 인형 가챠: 거리 비례 토크 감쇠 + 진동 / 밀판 가챠: 바리케이트 넘어 밀판 위로 안정 운반
             sim.phaseTimer += dt;
             const dRatio = Math.min(1, sim.carryTraveled / 1.05);
             const baseLift = tuningRef.current.liftTorque;
@@ -4177,12 +4191,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     switch (phase) {
       case 'idle':
         return isPusherCur
-          ? '하단 [뽑기 시작]을 눌러 포켓몬 캡슐을 집어 밀판 위로 올리세요!'
-          : '하단 [뽑기 시작]을 눌러 Rapier3D UFO 브릿지 크레인을 조작하세요!';
+          ? '하단 [가챠 시작]을 눌러 포켓몬 캡슐을 집어 밀판 위로 올리세요!'
+          : '하단 [가챠 시작]을 눌러 Rapier3D UFO 브릿지 크레인을 조작하세요!';
       case 'free_move':
         return isPusherCur
-          ? '🕹️ 상하좌우(↑↓←→)로 우측 캡슐을 조준한 뒤 [뽑기] 버튼(또는 Space)으로 밀판 위에 올리세요!'
-          : '🕹️ 상하좌우(↑↓←→)로 원하는 인형 위를 조준한 뒤 [뽑기] 버튼(또는 Space)을 누르세요!';
+          ? '🕹️ 상하좌우(↑↓←→)로 우측 캡슐을 조준한 뒤 [가챠] 버튼(또는 Space)으로 밀판 위에 올리세요!'
+          : '🕹️ 상하좌우(↑↓←→)로 원하는 인형 위를 조준한 뒤 [가챠] 버튼(또는 Space)을 누르세요!';
       case 'ready_right':
         return '1단계: [➡ 우측 이동] 버튼을 꾹 눌렀다가 원하는 X 위치에서 떼세요!';
       case 'moving_right':
@@ -4348,12 +4362,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   </button>
                 );
               })}
-              {/* 777 슬롯머신 (캡슐 탭 우측 · 뽑기판 머신 목록과 무관한 별도 미니게임, 현재 4600 프로토타입) */}
+              {/* 777 슬롯머신 (캡슐 탭 우측 · 가챠판 머신 목록과 무관한 별도 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront || isSlotSuspended}
+                disabled={isCraneLockedToFront}
                 onClick={() => {
-                  if (isSlotSuspended) return;
                   setShowJanken(false);
                   setShowPachinko(false);
                   setShowSlotMachine((v) => !v);
@@ -4363,17 +4376,17 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-red-600/30 border-red-400 text-amber-200 shadow-sm shadow-red-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title={isSlotSuspended ? '777 슬롯머신 운영 중단(점검중)' : '777 슬롯머신 (레버 1회 = 뽑기권 1장)'}
+                title="777 슬롯머신 (레버 1회 = 가챠권 1장)"
               >
-                <span>{isSlotSuspended ? '🛠️' : '🎰'}</span>
-                <span>777{isSlotSuspended ? ' (점검중)' : ''}</span>
+                <span>🎰</span>
+                <span>777</span>
+                <span className="text-[10px] opacity-75">(1)</span>
               </button>
               {/* 짱켄맨 (777 탭 우측 · 반응속도 가위바위보 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront || isJankenSuspended}
+                disabled={isCraneLockedToFront}
                 onClick={() => {
-                  if (isJankenSuspended) return;
                   setShowSlotMachine(false);
                   setShowPachinko(false);
                   setShowJanken((v) => !v);
@@ -4383,17 +4396,17 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-blue-600/30 border-blue-400 text-yellow-200 shadow-sm shadow-blue-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title={isJankenSuspended ? '짱켄맨 운영 중단(점검중)' : '짱켄맨 (가위바위보 반응속도 게임, 1회 = 뽑기권 1장)'}
+                title="짱켄맨 (가위바위보 반응속도 게임, 1회 = 가챠권 1장)"
               >
-                <span>{isJankenSuspended ? '🛠️' : '✊'}</span>
-                <span>짱켄맨{isJankenSuspended ? ' (점검중)' : ''}</span>
+                <span>✊</span>
+                <span>짱켄맨</span>
+                <span className="text-[10px] opacity-75">(1)</span>
               </button>
               {/* 파친코 (짱켄맨 탭 우측 · 쇠구슬 물리 + 디지털 릴 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront || isPachinkoSuspended}
+                disabled={isCraneLockedToFront}
                 onClick={() => {
-                  if (isPachinkoSuspended) return;
                   setShowSlotMachine(false);
                   setShowJanken(false);
                   setShowPachinko((v) => !v);
@@ -4403,10 +4416,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-emerald-600/30 border-emerald-400 text-emerald-100 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title={isPachinkoSuspended ? '파친코 운영 중단(점검중)' : '파친코 (뽑기권 1장 = 쇠구슬 10개)'}
+                title="파친코 (가챠권 1장 = 쇠구슬 10개)"
               >
-                <span>{isPachinkoSuspended ? '🛠️' : '🪙'}</span>
-                <span>파친코{isPachinkoSuspended ? ' (점검중)' : ''}</span>
+                <span>🪙</span>
+                <span>파친코</span>
+                <span className="text-[10px] opacity-75">(1)</span>
               </button>
             </div>
 
@@ -4421,7 +4435,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     setIsMachinePickerOpen(true);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:from-emerald-500/35 hover:to-cyan-500/35 border border-emerald-400/60 text-emerald-200 text-[11px] font-black shrink-0 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  title="뽑기판 한눈에 보고 선택하기"
+                  title="가챠판 한눈에 보고 선택하기"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
                   <span>선택</span>
@@ -4439,7 +4453,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     if (picked) onSelectMachine?.(picked.index);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-fuchsia-500/25 to-amber-500/25 hover:from-fuchsia-500/35 hover:to-amber-500/35 border border-fuchsia-400/60 text-fuchsia-200 text-[11px] font-black shrink-0 shadow-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-all"
-                  title="현재 카테고리의 재고 남은 뽑기판 중 랜덤 선택"
+                  title="현재 카테고리의 재고 남은 가챠판 중 랜덤 선택"
                 >
                   <Shuffle className="w-3.5 h-3.5" />
                   <span>랜덤</span>
@@ -4449,7 +4463,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   disabled={isCraneLockedToFront}
                   onClick={() => {
                     if (liveMachines.length === 0) {
-                      showSpectateToast('현재 진행 중인 뽑기가 없습니다.');
+                      showSpectateToast('현재 진행 중인 가챠가 없습니다.');
                       return;
                     }
                     if (liveMachines.length === 1) {
@@ -4463,7 +4477,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                       ? 'bg-gradient-to-r from-rose-500/30 to-amber-500/30 hover:from-rose-500/40 hover:to-amber-500/40 border-rose-400/70 text-rose-100'
                       : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-300'
                   }`}
-                  title="현재 진행 중인 뽑기 실시간 자동 관전"
+                  title="현재 진행 중인 가챠 실시간 자동 관전"
                 >
                   <Radio className={`w-3.5 h-3.5 ${liveMachines.length > 0 ? 'text-rose-300 animate-pulse' : 'text-slate-400'}`} />
                   <span>관전{liveMachines.length > 0 ? ` (${liveMachines.length})` : ''}</span>
@@ -4475,7 +4489,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   type="button"
                   onClick={() => scrollTabsBy(-240)}
                   className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white shrink-0 cursor-pointer transition-colors"
-                  aria-label="뽑기판 목록 왼쪽으로 스크롤"
+                  aria-label="가챠판 목록 왼쪽으로 스크롤"
                   title="왼쪽으로 스크롤"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -4535,7 +4549,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   type="button"
                   onClick={() => scrollTabsBy(240)}
                   className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white shrink-0 cursor-pointer transition-colors"
-                  aria-label="뽑기판 목록 오른쪽으로 스크롤"
+                  aria-label="가챠판 목록 오른쪽으로 스크롤"
                   title="오른쪽으로 스크롤"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -4552,7 +4566,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-[11px] font-black cursor-pointer disabled:opacity-45 transition-colors"
                 >
                   {isRefilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PackagePlus className="w-3.5 h-3.5" />}
-                  <span>뽑기판 리필</span>
+                  <span>가챠판 리필</span>
                 </button>
 
                 <button
@@ -4562,7 +4576,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-[11px] font-black cursor-pointer disabled:opacity-45 transition-colors"
                 >
                   {isResetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                  <span>뽑기판 재정렬</span>
+                  <span>가챠판 재정렬</span>
                 </button>
               </div>
             )}
@@ -4583,6 +4597,20 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       <div className={`relative w-full bg-[#040c14] select-none overflow-hidden ${isFocusedMode ? 'flex-1 min-h-[360px]' : showSlotMachine ? 'h-[440px] sm:h-[500px]' : showJanken ? 'h-[420px] sm:h-[460px]' : showPachinko ? 'h-[470px] sm:h-[500px]' : isCapsuleSlot(machineIndex) ? 'h-[430px] sm:h-[480px]' : 'h-[300px] sm:h-[450px]'}`}>
       {showPachinko ? (
         <div key="stage-pachinko" className="relative w-full h-full flex items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-[#0a1410] via-[#071008] to-[#030806] overflow-hidden">
+          {isPachinkoSuspended && (
+            <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl">
+                🛠️
+              </div>
+              <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
+                파친코 운영 중단 · 점검중
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-white">파친코 점검중입니다</h3>
+              <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+                관리자에 의해 파친코만 일시 운영 중단 상태입니다. 상단 탭에서 다른 가챠를 이용해주세요!
+              </p>
+            </div>
+          )}
           <style>{`
             @keyframes pachinko-reel {
               0%, 100% { filter: blur(0px); transform: translateY(0); }
@@ -4605,6 +4633,20 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         </div>
       ) : showJanken ? (
         <div key="stage-janken" className="relative w-full h-full flex flex-col items-center justify-center gap-4 p-4 sm:p-6 bg-gradient-to-b from-[#05101f] via-[#0a1830] to-[#040c14] overflow-hidden">
+          {isJankenSuspended && (
+            <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl">
+                🛠️
+              </div>
+              <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
+                짱켄맨 운영 중단 · 점검중
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-white">짱켄맨 점검중입니다</h3>
+              <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+                관리자에 의해 짱켄맨만 일시 운영 중단 상태입니다. 상단 탭에서 다른 가챠를 이용해주세요!
+              </p>
+            </div>
+          )}
           <style>{`
             @keyframes janken-pulse {
               0%, 100% { transform: scale(1); }
@@ -4686,6 +4728,20 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         </div>
       ) : showSlotMachine ? (
         <div key="stage-slot" className="relative w-full h-full flex items-center justify-center p-3 sm:p-6 bg-gradient-to-b from-[#1a0505] via-[#2a0808] to-[#0a0505] overflow-hidden">
+          {isSlotSuspended && (
+            <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl">
+                🛠️
+              </div>
+              <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
+                777 슬롯머신 운영 중단 · 점검중
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-white">777 슬롯머신 점검중입니다</h3>
+              <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+                관리자에 의해 777 슬롯머신만 일시 운영 중단 상태입니다. 상단 탭에서 다른 가챠를 이용해주세요!
+              </p>
+            </div>
+          )}
           <style>{`
             @keyframes slot-reel-blur {
               0%, 100% { filter: blur(0px); }
@@ -4842,7 +4898,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               </div>
             </div>
 
-            {/* 레버 — 뽑기 시작을 눌러야만 반응함 */}
+            {/* 레버 — 가챠 시작을 눌러야만 반응함 */}
             <div className="absolute right-4 top-20 bottom-24 w-12 flex flex-col items-center justify-center">
               <button
                 type="button"
@@ -4922,7 +4978,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               [{machineIndex + 1}번] {machineLabel} 점검중입니다
             </h3>
             <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
-              관리자에 의해 이 뽑기판만 일시 운영 중단 상태입니다. 상단 탭이나 <strong>[선택]</strong> 버튼으로 다른 정상 뽑기판을 이용해주세요!
+              관리자에 의해 이 가챠판만 일시 운영 중단 상태입니다. 상단 탭이나 <strong>[선택]</strong> 버튼으로 다른 정상 가챠판을 이용해주세요!
             </p>
           </div>
         )}
@@ -5054,7 +5110,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         {showStartPopup && (
           <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
             <div className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 border-2 border-emerald-100 text-white font-black text-xl sm:text-3xl tracking-tight shadow-[0_0_40px_rgba(16,185,129,0.85)] animate-bounce">
-              🕹️ 뽑기 시작!
+              🕹️ 가챠 시작!
             </div>
           </div>
         )}
@@ -5102,7 +5158,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
         {isMyTurn && sessionProgress && sessionProgress.total > 1 && (
           <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none px-3 py-1 rounded-xl bg-indigo-950/90 border border-emerald-400/50 text-xs font-black text-emerald-200 shadow-lg backdrop-blur-sm flex items-center gap-1.5">
             <span>
-              🔥 연속 뽑기 {sessionProgress.current} / {sessionProgress.total}회
+              🔥 연속 가챠 {sessionProgress.current} / {sessionProgress.total}회
             </span>
             {sessionProgress.bonusPlays > 0 &&
               sessionProgress.current > sessionProgress.total - sessionProgress.bonusPlays && (
@@ -5146,12 +5202,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap justify-center">
                 <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
-                  <Ticket className="w-3.5 h-3.5 text-amber-300" /> 뽑기권 {selectedMemberTickets}장
+                  <Ticket className="w-3.5 h-3.5 text-amber-300" /> 가챠권 {selectedMemberTickets}장
                 </div>
                 <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-black text-emerald-200 shrink-0">
                   🪙 쇠구슬 {pachinkoBalls}개
                 </div>
-                <span className="text-[11px] text-slate-400">뽑기권 1장 = 구슬 10개</span>
+                <span className="text-[11px] text-slate-400">가챠권 1장 = 구슬 10개</span>
               </div>
               <button
                 type="button"
@@ -5164,7 +5220,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   : !selectedMember
                   ? '유저를 먼저 선택하세요'
                   : !sandboxMode && selectedMemberTickets < 1
-                  ? '뽑기권 부족'
+                  ? '가챠권 부족'
                   : sandboxMode
                   ? '🪙 쇠구슬 10개 받기 (연습)'
                   : '🪙 쇠구슬 10개 구입'}
@@ -5186,7 +5242,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
                 <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
               </div>
-              <span className="text-[11px] text-slate-400">1회 = 뽑기권 1장 · 승리 시 뽑기권 1~5장 획득</span>
+              <span className="text-[11px] text-slate-400">1회 = 가챠권 1장 · 승리 시 가챠권 1~5장 획득</span>
             </div>
             {jankenPhase === 'cycling' ? (
               <div className="px-4 py-2 rounded-xl bg-blue-500/15 border border-blue-400/40 text-blue-200 text-xs font-black">
@@ -5202,7 +5258,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 {!selectedMember
                   ? '유저를 먼저 선택하세요'
                   : !sandboxMode && selectedMemberTickets < 1
-                  ? '뽑기권 부족'
+                  ? '가챠권 부족'
                   : jankenPhase === 'result'
                   ? '✊ 다시 시작'
                   : '✊ 짱켄맨 시작'}
@@ -5215,7 +5271,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
                 <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
               </div>
-              <span className="text-[11px] text-slate-400">레버 1회 = 뽑기권 1장</span>
+              <span className="text-[11px] text-slate-400">레버 1회 = 가챠권 1장</span>
             </div>
             <button
               type="button"
@@ -5228,7 +5284,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 : !selectedMember
                 ? '유저를 먼저 선택하세요'
                 : !sandboxMode && selectedMemberTickets < 1
-                ? '뽑기권 부족'
+                ? '가챠권 부족'
                 : '🕹️ 레버 당기기'}
             </button>
           </div>
@@ -5242,7 +5298,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 className="inline-flex items-center justify-center gap-1 px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-rose-400/60 text-slate-200 hover:text-rose-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>이전 뽑기</span>
+                <span>이전 가챠</span>
               </button>
               <div className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0">
                 <Ticket className="w-3.5 h-3.5 text-amber-300" /> 보유 {selectedMemberTickets}장
@@ -5253,7 +5309,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 onClick={onNextMachine}
                 className="inline-flex items-center justify-center gap-1 px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-rose-400/60 text-slate-200 hover:text-rose-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
               >
-                <span>다음 뽑기</span>
+                <span>다음 가챠</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -5290,8 +5346,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   : !selectedMember
                   ? '유저를 먼저 선택하세요'
                   : selectedMemberTickets < capsuleTicketsUsed
-                  ? '뽑기권 부족'
-                  : `🎲 뽑기 시작 (${capsuleTicketsUsed}장)`}
+                  ? '가챠권 부족'
+                  : `🎲 가챠 시작 (${capsuleTicketsUsed}장)`}
               </button>
             </div>
             {capsuleError && <div className="w-full text-center text-[11px] text-rose-300 font-bold">{capsuleError}</div>}
@@ -5307,12 +5363,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 ) : (
                   <>
                     선택된 플레이어: <strong className="text-amber-400">{selectedMember}</strong>{' '}
-                    <span className="text-slate-400">(보유 뽑기권 {selectedMemberTickets}장)</span>
+                    <span className="text-slate-400">(보유 가챠권 {selectedMemberTickets}장)</span>
                   </>
                 )}
               </div>
               <div className="text-[11px] text-emerald-300 font-bold">
-                현재 뽑기판 [{machineIndex + 1}/{machineCount}]:{' '}
+                현재 가챠판 [{machineIndex + 1}/{machineCount}]:{' '}
                 <span className="text-white">{machineLabel}</span> · {machineDifficulty} ·{' '}
                 <span className="text-amber-300 font-mono">{machineRewardSol} SOL</span>
               </div>
@@ -5326,7 +5382,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 className="inline-flex items-center justify-center gap-1 px-3.5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-emerald-400/60 text-slate-200 hover:text-emerald-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>이전 뽑기</span>
+                <span>이전 가챠</span>
               </button>
 
               <button
@@ -5352,8 +5408,8 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                   : items.length === 0
                   ? '📦 품절 (리필 대기)'
                   : selectedMemberTickets < 1
-                  ? '뽑기권 부족'
-                  : '🕹️ 뽑기 시작!'}
+                  ? '가챠권 부족'
+                  : '🕹️ 가챠 시작!'}
               </button>
 
               <button
@@ -5362,7 +5418,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 onClick={onNextMachine}
                 className="inline-flex items-center justify-center gap-1 px-3.5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 hover:border-emerald-400/60 text-slate-200 hover:text-emerald-200 font-black text-xs sm:text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
               >
-                <span>다음 뽑기</span>
+                <span>다음 가챠</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -5493,7 +5549,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               }`}
             >
               <span className="text-2xl leading-none">🕹️</span>
-              <span>뽑기</span>
+              <span>가챠</span>
               <span className="text-[11px] font-bold opacity-85">
                 {phase === 'free_move' ? '하강·집기 실행 (Space)' : '크레인 작동 중...'}
               </span>
@@ -5581,7 +5637,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <LayoutGrid className="w-4 h-4 text-emerald-400" />
-                  <h3 className="text-sm sm:text-base font-black text-white">뽑기판 상품 선택 ({pickerItems.length}종)</h3>
+                  <h3 className="text-sm sm:text-base font-black text-white">가챠판 상품 선택 ({pickerItems.length}종)</h3>
                 </div>
                 <button
                   type="button"
@@ -5717,7 +5773,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               <div className="p-3 sm:p-4 overflow-y-auto space-y-2">
                 {liveList.length === 0 ? (
                   <p className="py-6 text-center text-xs text-slate-400">
-                    현재 진행 중인 뽑기가 없습니다.
+                    현재 진행 중인 가챠가 없습니다.
                   </p>
                 ) : (
                   liveList.map((ms) => {
@@ -5749,7 +5805,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                           </div>
                           <div className="text-[11px] text-rose-300 font-bold flex items-center gap-1 mt-0.5">
                             <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
-                            <span>{ms.lockedBy}님 뽑기 진행 중 · 클릭하여 관전</span>
+                            <span>{ms.lockedBy}님 가챠 진행 중 · 클릭하여 관전</span>
                           </div>
                         </div>
                       </button>

@@ -161,8 +161,12 @@ export const PachinkoBoard: React.FC<PachinkoBoardProps> = ({
       x: RAIL_X,
       y: BOARD_H - 26,
       vx: 0,
-      // 발사 세기가 곧 레일을 타고 올라가는 초기 속도
-      vy: -(6.6 + p * 3.1),
+      // 발사 세기가 곧 레일을 타고 올라가는 초기 속도.
+      // 레일 길이(BOARD_H-26 → RAIL_TOP_Y ≈ 352px)를 중력(GRAVITY=0.26/프레임) 하에서
+      // 넘으려면 h_max=v0²/(2·GRAVITY) > 352 이어야 함. 기존 값(최대 v0=9.7, h_max≈181)은
+      // 최대 파워로도 절대 레일을 못 넘는 버그였음 — v0 범위를 -(6~15)로 올려 최대 파워에서
+      // 여유있게 클리어하고, 약하게 당기면 확실히 못 넘어가는 스킬 구간을 만듦.
+      vy: -(6 + p * 9),
       inRail: true,
       trail: [],
       dead: false,

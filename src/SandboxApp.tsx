@@ -164,7 +164,7 @@ export default function SandboxApp() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/50 text-violet-300 hover:text-violet-200 text-xs font-black transition-colors cursor-pointer"
             >
               <Info className="w-3.5 h-3.5 text-violet-400" />
-              <span>뽑기정보</span>
+              <span>가챠정보</span>
             </button>
             <button
               type="button"
@@ -222,7 +222,7 @@ export default function SandboxApp() {
                     {isPusherMachine
                       ? `포켓몬 밀판 (밀판 8 + 우측 20) · 헤드 ${activeProfile.headScale.toFixed(2)}x · 집게 ${activeProfile.armLengthScale.toFixed(2)}x`
                       : isPlushMachine
-                      ? `인형 뽑기 · 헤드 ${activeProfile.headScale.toFixed(2)}x · 집게 길이 ${activeProfile.armLengthScale.toFixed(2)}x / 크기 ${activeProfile.armSizeScale.toFixed(2)}x`
+                      ? `인형 가챠 · 헤드 ${activeProfile.headScale.toFixed(2)}x · 집게 길이 ${activeProfile.armLengthScale.toFixed(2)}x / 크기 ${activeProfile.armSizeScale.toFixed(2)}x`
                       : `빨간 Bar ±${activeProfile.redBarHalfZ.toFixed(3)} / 외곽 ±${activeProfile.outerBarHalfZ.toFixed(2)} · 헤드 ${activeProfile.headScale.toFixed(2)}x · 집게 ${activeProfile.armLengthScale.toFixed(2)}x/${activeProfile.armSizeScale.toFixed(2)}x`}
                   </span>
                 </h2>
@@ -317,7 +317,7 @@ export default function SandboxApp() {
             <ul className="space-y-1.5 text-[11px] text-slate-300 leading-relaxed">
               <li className="flex items-start gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <span>뽑기권 차감 없이 무제한 연습 가능하며 실서버 리워드/DB에 영향을 주지 않습니다.</span>
+                <span>가챠권 차감 없이 무제한 연습 가능하며 실서버 리워드/DB에 영향을 주지 않습니다.</span>
               </li>
               <li className="flex items-start gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
