@@ -114,8 +114,8 @@ export const MACHINE_PROFILES: readonly MachineProfile[] = [
   { redBarHalfZ: 0.440, outerBarHalfZ: 1.03, outerBarY: 1.07, headScale: 0.98, armLengthScale: 0.98, armSizeScale: 1.02, closeTorque: 3.3, liftTorque: 3.2, clawTipFriction: 0.68 },
   // #13 마키마(인형)
   { redBarHalfZ: 0.455, outerBarHalfZ: 1.02, outerBarY: 1.06, headScale: 1.00, armLengthScale: 1.00, armSizeScale: 0.96, closeTorque: 5.0, liftTorque: 5.0, clawTipFriction: 0.88 },
-  // #14 포켓몬(밀판 · 소형 캡슐 전용 4방향 스틸 집게)
-  { redBarHalfZ: 0.455, outerBarHalfZ: 1.02, outerBarY: 1.06, headScale: 0.86, armLengthScale: 0.88, armSizeScale: 0.88, closeTorque: 5.8, liftTorque: 5.5, clawTipFriction: 1.05 },
+  // #14 포켓몬(밀판 · 소형 캡슐 전용 4방향 스틸 집게, 2026-11-30 집게 파워 하향)
+  { redBarHalfZ: 0.455, outerBarHalfZ: 1.02, outerBarY: 1.06, headScale: 0.86, armLengthScale: 0.88, armSizeScale: 0.88, closeTorque: 4.3, liftTorque: 4.1, clawTipFriction: 1.05 },
 ] as const;
 
 export function getMachineProfile(machineIndex: number): MachineProfile {
@@ -507,7 +507,7 @@ export const PRIZE_SPECS: PrizeSpec[] = [
     label: '캡슐토이 뽑기 #15',
     title: 'CAPSULE TOY',
     difficultyText: '확률형 (캡슐토이)',
-    rewardSol: 0.003,
+    rewardSol: 0.005,
     imgSrc: '/assets/capsule_zerotwo.png',
     frontAccent: '#fda4af',
     frontBg: '#4c0519',
@@ -517,7 +517,7 @@ export const PRIZE_SPECS: PrizeSpec[] = [
     isPlush: false,
     isPusher: false,
     isCapsule: true,
-    strategyTip: '크레인 없이 레버를 돌려 뽑는 확률형 캡슐토이! 뽑기권 1/2/3장 선택(당첨 확률 10%/15%/20%), 당첨 시 제로투·나미·요르 포져 중 한 명이 0.003 SOL과 함께 배출구로 나옵니다.',
+    strategyTip: '크레인 없이 레버를 돌려 뽑는 확률형 캡슐토이! 뽑기권 1장 걸기(당첨 10%) / 2장 걸기(25%) / 3장 걸기(40%) 선택, 당첨 시 제로투·나미·요르 포져 중 한 명이 0.005 SOL과 함께 배출구로 나옵니다.',
     w: 0.34,
     h: 0.34,
     d: 0.34,

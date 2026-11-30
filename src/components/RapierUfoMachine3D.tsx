@@ -726,7 +726,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       const capsule = capsuleKey === 'miss'
         ? MISS_CAPSULE
         : CAPSULE_PRIZES.find((c) => c.key === capsuleKey) || MISS_CAPSULE;
-      const rewardAmount = 0.003;
+      const rewardAmount = 0.005;
 
       // 드럼 안에 실제로 섞여있던 캡슐들 중, 결과와 같은 종류(당첨=같은 캐릭터 이미지 / 꽝=일반 캡슐) 하나를 골라
       // 그 위치에서부터 배출구로 떨어지게 해서 "그 무더기 중 하나가 진짜로 뽑힌" 느낌을 줌
@@ -2433,6 +2433,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           liftStartY: new Map<string, number>(),
           effectTriggeredThisTurn: false,
           balanceCatchTurn: false,
+          extremeDrrTurn: false,
           nearNearTriggeredThisTurn: false,
           lastHeadYForStall: homeY,
           descendStallTimer: 0,
@@ -2858,6 +2859,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               sim.releaseClearTimer = 0;
               sim.effectTriggeredThisTurn = false;
               sim.balanceCatchTurn = false;
+              sim.extremeDrrTurn = false;
               sim.liftStartY.clear();
               for (const ent of prizeEntities.values()) {
                 sim.liftStartY.set(ent.data.id, ent.body.translation().y);
@@ -2906,7 +2908,12 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                       Math.abs(hp.z + activeRedHalfZ) <= 0.28;
                     if (nearCentralRedBar) {
                       sim.effectTriggeredThisTurn = true;
+                      sim.extremeDrrTurn = true;
                       triggerExtremeDrr();
+                      // 완전히 들어올리기보다는 집게 힘을 크게 빼서 살짝 들었다가 바로 놓아
+                      // 물체를 "이동"시키는 데에만 의미를 둠 (끝까지 운반하지 않음)
+                      setArmTorques(tuningRef.current.liftTorque * 0.3);
+                      setArmTargets(0.16);
                       break;
                     }
                   }
@@ -2970,11 +2977,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                 playTone(493.88, 0.1);
               } else {
                 sim.releaseClearTimer = 0;
-                // 밸런스 캐치(아슬아슬하게 중앙을 벗어나 집힌 경우)는 release 전환 시
-                // 토크를 다시 꽉 올리지 않고 느슨하게 유지해서, 들어올린 뒤 그대로
-                // 원위치처럼 안착하는 대신 운반 중 흔들림에 따라 실제로 떨어질 수 있게 함
+                // 밸런스 캐치(아슬아슬하게 중앙을 벗어나 집힌 경우)나 극한 드르륵(이동 전용)은
+                // release 전환 시 토크를 다시 꽉 올리지 않고 느슨하게 유지해서, 들어올린 뒤
+                // 그대로 원위치처럼 안착하는 대신 흔들림에 따라 실제로 떨어질 수 있게 함
                 setArmTorques(
-                  sim.balanceCatchTurn
+                  sim.balanceCatchTurn || sim.extremeDrrTurn
                     ? Math.max(8, tuningRef.current.liftTorque * 1.1)
                     : Math.max(12, tuningRef.current.liftTorque * 2.2)
                 );

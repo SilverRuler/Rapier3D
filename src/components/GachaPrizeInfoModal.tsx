@@ -248,7 +248,7 @@ export const GachaPrizeInfoModal: React.FC<GachaPrizeInfoModalProps> = ({
                     <span className="text-slate-400">{spec.isCapsule || spec.isPusher || spec.isPlush ? '뽑기 방식' : '빨간Bar 내경'}</span>
                     <span className={spec.isCapsule ? 'text-rose-300 font-bold' : spec.isPusher ? 'text-amber-300 font-bold' : spec.isPlush ? 'text-pink-300 font-bold' : 'text-rose-300 font-bold'}>
                       {spec.isCapsule
-                        ? '레버 확률뽑기 (10/15/20%)'
+                        ? '레버 확률뽑기 (10/25/40%)'
                         : spec.isPusher
                         ? `밀판 ${PUSHER_DECK_COUNT}+우측 ${PUSHER_PIT_COUNT}`
                         : spec.isPlush
