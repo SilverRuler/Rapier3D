@@ -176,6 +176,8 @@ export default function App() {
   const [stateLoaded, setStateLoaded] = useState<boolean>(false);
   const [isMachineSuspended, setIsMachineSuspended] = useState<boolean>(false);
   const [suspendedMachines, setSuspendedMachines] = useState<number[]>([]);
+  // 머신 인덱스가 없는 별도 미니게임(777/짱켄맨/파친코)의 개별 운영 중단 목록
+  const [suspendedMinigames, setSuspendedMinigames] = useState<string[]>([]);
   const [isPresenceOpen, setIsPresenceOpen] = useState<boolean>(false);
   const [activeUsersCount, setActiveUsersCount] = useState<number>(0);
   const [resetCountdownSec, setResetCountdownSec] = useState<number | null>(null);
@@ -303,6 +305,11 @@ export default function App() {
           setSuspendedMachines(
             Array.isArray(data.machineOps.suspendedMachines)
               ? data.machineOps.suspendedMachines
+              : []
+          );
+          setSuspendedMinigames(
+            Array.isArray(data.machineOps.suspendedMinigames)
+              ? data.machineOps.suspendedMinigames
               : []
           );
         }
@@ -2019,6 +2026,7 @@ export default function App() {
             setStatusMessage(message);
             fetchState();
           }}
+          suspendedMinigames={suspendedMinigames}
           onPachinkoPlayed={({ won, winRecord, ticketsByMember, message }) => {
             if (ticketsByMember && Object.keys(ticketsByMember).length > 0) {
               setTicketsByMember(ticketsByMember);

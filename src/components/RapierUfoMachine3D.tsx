@@ -159,6 +159,8 @@ interface RapierUfoMachine3DProps {
     ticketsByMember: Record<string, any>;
     message: string;
   }) => void;
+  /** 개별 운영 중단된 미니게임 키 목록 ('slot' | 'janken' | 'pachinko') */
+  suspendedMinigames?: string[];
 }
 
 const CAPSULE_WIN_RATES: Record<number, number> = { 1: 10, 2: 25, 3: 40 };
@@ -733,6 +735,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   onSlotPlayed,
   onJankenPlayed,
   onPachinkoPlayed,
+  suspendedMinigames = [],
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [engineReady, setEngineReady] = useState(false);
@@ -1763,6 +1766,24 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
   // 미니게임으로 전환되면 크레인 스테이지(mountRef)가 언마운트되므로 렌더러를 정리(cleanup)해야 하고,
   // 다시 크레인으로 돌아오면 새로 생성된 div에 캔버스를 다시 붙이기 위해 effect가 재실행되어야 한다.
   const isMiniGameActive = showSlotMachine || showJanken || showPachinko;
+  // 개별 미니게임 운영 중단(점검중) 여부 — 관리자는 점검 중에도 확인/테스트 가능
+  const isSlotSuspended = suspendedMinigames.includes('slot') && !isAdmin;
+  const isJankenSuspended = suspendedMinigames.includes('janken') && !isAdmin;
+  const isPachinkoSuspended = suspendedMinigames.includes('pachinko') && !isAdmin;
+
+  // 플레이 중에 운영 중단이 적용되면(관리자가 중단 전환) 즉시 미니게임 화면에서 빼낸다.
+  useEffect(() => {
+    if (isSlotSuspended && showSlotMachine) setShowSlotMachine(false);
+    if (isJankenSuspended && showJanken) setShowJanken(false);
+    if (isPachinkoSuspended && showPachinko) setShowPachinko(false);
+  }, [
+    isSlotSuspended,
+    isJankenSuspended,
+    isPachinkoSuspended,
+    showSlotMachine,
+    showJanken,
+    showPachinko,
+  ]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -4330,8 +4351,9 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
               {/* 777 슬롯머신 (캡슐 탭 우측 · 뽑기판 머신 목록과 무관한 별도 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront}
+                disabled={isCraneLockedToFront || isSlotSuspended}
                 onClick={() => {
+                  if (isSlotSuspended) return;
                   setShowJanken(false);
                   setShowPachinko(false);
                   setShowSlotMachine((v) => !v);
@@ -4341,16 +4363,17 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-red-600/30 border-red-400 text-amber-200 shadow-sm shadow-red-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title="777 슬롯머신 (레버 1회 = 뽑기권 1장)"
+                title={isSlotSuspended ? '777 슬롯머신 운영 중단(점검중)' : '777 슬롯머신 (레버 1회 = 뽑기권 1장)'}
               >
-                <span>🎰</span>
-                <span>777</span>
+                <span>{isSlotSuspended ? '🛠️' : '🎰'}</span>
+                <span>777{isSlotSuspended ? ' (점검중)' : ''}</span>
               </button>
               {/* 짱켄맨 (777 탭 우측 · 반응속도 가위바위보 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront}
+                disabled={isCraneLockedToFront || isJankenSuspended}
                 onClick={() => {
+                  if (isJankenSuspended) return;
                   setShowSlotMachine(false);
                   setShowPachinko(false);
                   setShowJanken((v) => !v);
@@ -4360,16 +4383,17 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-blue-600/30 border-blue-400 text-yellow-200 shadow-sm shadow-blue-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title="짱켄맨 (가위바위보 반응속도 게임, 1회 = 뽑기권 1장)"
+                title={isJankenSuspended ? '짱켄맨 운영 중단(점검중)' : '짱켄맨 (가위바위보 반응속도 게임, 1회 = 뽑기권 1장)'}
               >
-                <span>✊</span>
-                <span>짱켄맨</span>
+                <span>{isJankenSuspended ? '🛠️' : '✊'}</span>
+                <span>짱켄맨{isJankenSuspended ? ' (점검중)' : ''}</span>
               </button>
               {/* 파친코 (짱켄맨 탭 우측 · 쇠구슬 물리 + 디지털 릴 미니게임, 현재 4600 프로토타입) */}
               <button
                 type="button"
-                disabled={isCraneLockedToFront}
+                disabled={isCraneLockedToFront || isPachinkoSuspended}
                 onClick={() => {
+                  if (isPachinkoSuspended) return;
                   setShowSlotMachine(false);
                   setShowJanken(false);
                   setShowPachinko((v) => !v);
@@ -4379,10 +4403,10 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
                     ? 'bg-emerald-600/30 border-emerald-400 text-emerald-100 shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-950/85 hover:bg-slate-800 border-slate-700/80 text-slate-400 hover:text-slate-100'
                 }`}
-                title="파친코 (뽑기권 1장 = 쇠구슬 10개)"
+                title={isPachinkoSuspended ? '파친코 운영 중단(점검중)' : '파친코 (뽑기권 1장 = 쇠구슬 10개)'}
               >
-                <span>🪙</span>
-                <span>파친코</span>
+                <span>{isPachinkoSuspended ? '🛠️' : '🪙'}</span>
+                <span>파친코{isPachinkoSuspended ? ' (점검중)' : ''}</span>
               </button>
             </div>
 
