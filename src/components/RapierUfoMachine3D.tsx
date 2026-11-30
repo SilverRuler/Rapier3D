@@ -1759,6 +1759,11 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
     }
   }, [engineReady, tuning.massScale, tuning.useComOffset]);
 
+  // 미니게임(777/짱켄맨/파친코) 활성 여부. 아래 Three.js 셋업 useEffect의 의존성에 반드시 포함되어야 한다.
+  // 미니게임으로 전환되면 크레인 스테이지(mountRef)가 언마운트되므로 렌더러를 정리(cleanup)해야 하고,
+  // 다시 크레인으로 돌아오면 새로 생성된 div에 캔버스를 다시 붙이기 위해 effect가 재실행되어야 한다.
+  const isMiniGameActive = showSlotMachine || showJanken || showPachinko;
+
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -3961,7 +3966,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
       }
       setEngineReady(false);
     };
-  }, [machineIndex, playTone, setCranePhase, triggerExtremeDrr, triggerBalanceCatch, triggerNearNear, triggerFinishWin, triggerStrongGrip]);
+  }, [machineIndex, isMiniGameActive, playTone, setCranePhase, triggerExtremeDrr, triggerBalanceCatch, triggerNearNear, triggerFinishWin, triggerStrongGrip]);
 
   const isCraneLockedToFront = isMyTurn || isFinishing || phase !== 'idle';
 
@@ -4553,7 +4558,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
 
       <div className={`relative w-full bg-[#040c14] select-none overflow-hidden ${isFocusedMode ? 'flex-1 min-h-[360px]' : showSlotMachine ? 'h-[440px] sm:h-[500px]' : showJanken ? 'h-[420px] sm:h-[460px]' : showPachinko ? 'h-[470px] sm:h-[500px]' : isCapsuleSlot(machineIndex) ? 'h-[430px] sm:h-[480px]' : 'h-[300px] sm:h-[450px]'}`}>
       {showPachinko ? (
-        <div className="relative w-full h-full flex items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-[#0a1410] via-[#071008] to-[#030806] overflow-hidden">
+        <div key="stage-pachinko" className="relative w-full h-full flex items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-[#0a1410] via-[#071008] to-[#030806] overflow-hidden">
           <style>{`
             @keyframes pachinko-reel {
               0%, 100% { filter: blur(0px); transform: translateY(0); }
@@ -4575,7 +4580,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           />
         </div>
       ) : showJanken ? (
-        <div className="relative w-full h-full flex flex-col items-center justify-center gap-4 p-4 sm:p-6 bg-gradient-to-b from-[#05101f] via-[#0a1830] to-[#040c14] overflow-hidden">
+        <div key="stage-janken" className="relative w-full h-full flex flex-col items-center justify-center gap-4 p-4 sm:p-6 bg-gradient-to-b from-[#05101f] via-[#0a1830] to-[#040c14] overflow-hidden">
           <style>{`
             @keyframes janken-pulse {
               0%, 100% { transform: scale(1); }
@@ -4656,7 +4661,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           )}
         </div>
       ) : showSlotMachine ? (
-        <div className="relative w-full h-full flex items-center justify-center p-3 sm:p-6 bg-gradient-to-b from-[#1a0505] via-[#2a0808] to-[#0a0505] overflow-hidden">
+        <div key="stage-slot" className="relative w-full h-full flex items-center justify-center p-3 sm:p-6 bg-gradient-to-b from-[#1a0505] via-[#2a0808] to-[#0a0505] overflow-hidden">
           <style>{`
             @keyframes slot-reel-blur {
               0%, 100% { filter: blur(0px); }
@@ -4757,7 +4762,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           </div>
         </div>
       ) : isCapsuleSlot(machineIndex) ? (
-        <div className="relative w-full h-full flex items-center justify-center p-3 sm:p-6">
+        <div key="stage-capsule" className="relative w-full h-full flex items-center justify-center p-3 sm:p-6">
           <style>{`
             @keyframes capsule-churn {
               0%, 100% { transform: translate(0,0) rotate(0deg); }
@@ -4878,7 +4883,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
           )}
         </div>
       ) : (
-        <>
+        <React.Fragment key="stage-crane">
         <div ref={mountRef} className="w-full h-full" />
 
         {isMachineSuspended && !isAdmin && (
@@ -5107,7 +5112,7 @@ export const RapierUfoMachine3D: React.FC<RapierUfoMachine3DProps> = ({
             </div>
           </div>
         )}
-        </>
+        </React.Fragment>
       )}
       </div>
 
